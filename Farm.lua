@@ -31,6 +31,7 @@ local OWN_MIN_KILLS = 30
 local OWN_COIN_KILLS = 3   -- looted kills of a mob before its own coin average is used
 local NO_COIN_TYPES = { Beast = true, Critter = true } -- Classic: these never drop coin
 local OWN_MIN_SECONDS = 600
+local OWN_NORATE_KILLS = 5 -- mobs with no known drop rates: your own loot counts from this many kills
 local SESSION_GAP = 300   -- seconds between kills that still count as one farming session
 local GAP_CAP = 120       -- longest gap credited as farming time
 
@@ -66,8 +67,10 @@ function F.ItemValue(itemID, cut)
   local vendor = ns.Prices.VendorSell(itemID)
   if q == 0 then return vendor or 0, "vendor" end
   local sell, usedAvg = ns.Prices.SellPrice(itemID)
-  if sell then return sell * (1 - cut), usedAvg and "ah-avg" or "ah" end
-  if vendor then return vendor, "vendor" end
+  local ah = sell and sell * (1 - cut)
+  -- the better of what a merchant pays and what the AH pays after the cut
+  if ah and (not vendor or ah >= vendor) then return ah, usedAvg and "ah-avg" or "ah" end
+  if vendor and vendor > 0 then return vendor, "vendor" end
   return 0, nil
 end
 
@@ -350,6 +353,8 @@ local function mobRow(id, m, char)
     parts = parts, rare = m[9], itemsPerKill = items, top = top and itemName(top), topID = top,
     source = verified and "ForeverDB" or "Classic only",
     verified = verified, hostile = reaction == "h",
+    seen = m[12] or {},                                   -- drops seen with no known rate
+    noRates = #(m[8] or {}) == 0 and #(m[9] or {}) == 0,  -- nothing to average from
   }
 
   local mine = own[id]
@@ -367,8 +372,13 @@ local function mobRow(id, m, char)
     if c then row.coin, row.coinFrom, row.coinEst = c, ("estimate: your average near level " .. maxL .. ", " .. n .. " kills"), true end
   end
   row.perKill = items + (row.coin or 0)
+  if row.noRates then
+    -- no drop rates: don't rank on coin alone; your own loot fills this in (below)
+    row.perKill, row.source = 0, "rates unknown"
+  end
 
-  if mine and mine.n >= OWN_MIN_KILLS then
+  local ownNeeded = row.noRates and OWN_NORATE_KILLS or OWN_MIN_KILLS
+  if mine and mine.n >= ownNeeded then
     -- measured value per kill, excluding this mob's rare drops
     local rareSet = {}
     for _, r in ipairs(m[9] or {}) do rareSet[r[1]] = true end
@@ -378,6 +388,7 @@ local function mobRow(id, m, char)
     end
     row.perKill = value / mine.n + (row.coin or 0)
     row.source = "you: " .. mine.n
+    row.measured = true
   end
 
   row.kph = ns.Setting("killsPerHour")
@@ -541,41 +552,100 @@ local function pct(c) return c >= 10 and ("%.0f%%"):format(c) or ("%.1f%%"):form
 
 local GOLD, GRAY, WHITE = { 1, 0.82, 0 }, { 0.62, 0.62, 0.62 }, { 0.9, 0.9, 0.9 }
 
+-- "vendor 1s 25c · AH 2s 10c" for one item; "—" where there's no price,
+-- "…" while the game is still loading the item's data.
+local function priceText(itemID)
+  local cached = not (C_Item.IsItemDataCachedByID) or C_Item.IsItemDataCachedByID(itemID)
+  if not cached and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
+  local vendor = ns.Prices.VendorSell(itemID)
+  local ah = ns.Prices.SellPrice(itemID)
+  local v = (vendor and vendor > 0) and tipMoney(vendor) or (cached and "—" or "…")
+  return ("vendor %s · AH %s"):format(v, ah and tipMoney(ah) or "—")
+end
+
+-- the unrated drop worth the most
+local function bestSeen(seen)
+  local best, bestV
+  local cut = ns.Setting("ahCut")
+  for _, id in ipairs(seen) do
+    local v = F.ItemValue(id, cut)
+    if not bestV or v > bestV then best, bestV = id, v end
+  end
+  return best
+end
+
+local function isCritter(unit)
+  local t = UnitCreatureType and UnitCreatureType(unit)
+  return t == "Critter" or t == "Non-combat Pet" or t == "Wild Pet"
+end
+
 function F.AddMobTooltip(tooltip, unit)
   if not ns.Setting("mobTooltip") then return end
   if InCombatLockdown and InCombatLockdown() then return end
   if not (unit and UnitExists and UnitExists(unit)) then return end
-  if UnitIsPlayer(unit) or not UnitCanAttack("player", unit) then return end
+  if UnitIsPlayer(unit) or not UnitCanAttack("player", unit) or isCritter(unit) then return end
   local npc = npcFromGUID(UnitGUID(unit))
-  local row = npc and F.MobRow(npc)
-  if not row or (row.perKill or 0) <= 0 then return end
+  if not npc then return end
+  local row = F.MobRow(npc)
+  local shift = IsShiftKeyDown and IsShiftKeyDown()
 
-  local line = "GoldForge: ~" .. tipMoney(row.perKill) .. " per kill"
-  if row.kphMeasured then
-    line = line .. ("  ·  ~%s/hr at your pace"):format(tipMoney(row.perHour))
+  -- not in the data
+  if not row then
+    tooltip:AddLine("GoldForge: no drop data for this mob yet", GRAY[1], GRAY[2], GRAY[3])
+    tooltip:Show()
+    return
   end
-  if row.coinEst then line = line .. " (coin est)" end
+
+  -- line 1
+  local line
+  if row.noRates and not row.measured then
+    line = "GoldForge: drop rates not known yet"
+    if row.coin and row.coin > 0 then
+      line = line .. ("  ·  coin ~%s%s"):format(tipMoney(row.coin), row.coinEst and " est" or "")
+    end
+  else
+    line = "GoldForge: ~" .. tipMoney(row.perKill) .. " per kill"
+    if row.measured and row.noRates then line = line .. (" (your %d kills)"):format(row.looted) end
+    if row.kphMeasured then line = line .. ("  ·  ~%s/hr at your pace"):format(tipMoney(row.perHour)) end
+    if row.coinEst then line = line .. " (coin est)" end
+  end
   tooltip:AddLine(line, GOLD[1], GOLD[2], GOLD[3])
 
-  -- best drop by expected value
-  local best
-  for _, p in ipairs(row.parts or {}) do
-    if p.ev > 0 and (not best or p.ev > best.ev) then best = p end
-  end
-
-  if IsShiftKeyDown and IsShiftKeyDown() then
+  if not shift then
+    -- line 2: the single most useful drop
+    local best
+    for _, p in ipairs(row.parts or {}) do
+      if not best or p.ev > best.ev then best = p end
+    end
+    if best then
+      tooltip:AddLine(("Best: %s %s  %s"):format(itemName(best.id), pct(best.chance), priceText(best.id)),
+        WHITE[1], WHITE[2], WHITE[3])
+    elseif #row.seen > 0 then
+      local id = bestSeen(row.seen)
+      tooltip:AddLine(("Seen: %s  %s"):format(itemName(id), priceText(id)), WHITE[1], WHITE[2], WHITE[3])
+    end
+    tooltip:AddLine("Shift: all drops", 0.5, 0.5, 0.5)
+  else
     local sorted = {}
     for _, p in ipairs(row.parts or {}) do sorted[#sorted + 1] = p end
     table.sort(sorted, function(a, b) return a.ev > b.ev end)
     for _, p in ipairs(sorted) do
-      tooltip:AddDoubleLine(("  %s  %s"):format(itemName(p.id), pct(p.chance)),
-        p.each > 0 and ("%s each%s"):format(tipMoney(p.each), p.src == "ah-avg" and " (14d avg)" or "") or "no price",
+      tooltip:AddDoubleLine(("  %s  %s"):format(itemName(p.id), pct(p.chance)), priceText(p.id),
         WHITE[1], WHITE[2], WHITE[3], GRAY[1], GRAY[2], GRAY[3])
     end
-    if row.coin and row.coin > 0 then
-      tooltip:AddDoubleLine("  Coin", tipMoney(row.coin) .. " per kill", WHITE[1], WHITE[2], WHITE[3], GRAY[1], GRAY[2], GRAY[3])
+    if #row.seen > 0 then
+      local seen = {}
+      for _, id in ipairs(row.seen) do seen[#seen + 1] = id end
+      local cut = ns.Setting("ahCut")
+      table.sort(seen, function(a, b) return F.ItemValue(a, cut) > F.ItemValue(b, cut) end)
+      for _, id in ipairs(seen) do
+        tooltip:AddDoubleLine(("  %s  ?"):format(itemName(id)), priceText(id),
+          WHITE[1], WHITE[2], WHITE[3], GRAY[1], GRAY[2], GRAY[3])
+      end
+      tooltip:AddLine("  ? = seen dropping in Forever, rate not known yet (not counted per kill)", GRAY[1], GRAY[2], GRAY[3], true)
     end
-    if row.coinFrom then tooltip:AddLine("  Coin: " .. row.coinFrom, GRAY[1], GRAY[2], GRAY[3], true) end
+    tooltip:AddLine("  Coin: " .. (row.coin and (tipMoney(row.coin) .. " per kill, " .. (row.coinFrom or "")) or
+      "unknown (no level in the data, or under 10 of your kills near its level)"), GRAY[1], GRAY[2], GRAY[3], true)
     if row.rare and #row.rare > 0 then
       local names = {}
       for i, r in ipairs(row.rare) do
@@ -587,9 +657,6 @@ function F.AddMobTooltip(tooltip, unit)
     if row.looted > 0 then
       tooltip:AddLine(("  You've looted %d."):format(row.looted), GRAY[1], GRAY[2], GRAY[3])
     end
-  elseif best then
-    tooltip:AddLine(("Best: %s %s (%s)  |cff808080Shift: all drops|r"):format(itemName(best.id), pct(best.chance), tipMoney(best.each)),
-      WHITE[1], WHITE[2], WHITE[3])
   end
   tooltip:Show() -- resize to fit the new lines
 end
@@ -614,12 +681,16 @@ function F.ExplainTooltip()
   end
   say(("%s (npc %d), level %s: items %s + coin %s = %s per kill."):format(name, npc, row.levelText,
     tipMoney(row.itemsPerKill), row.coin and tipMoney(row.coin) or "unknown", tipMoney(row.perKill)))
+  if row.noRates then say("   No drop rates known for this mob" .. (row.measured and ("; using your " .. row.looted .. " kills.") or (": per kill comes from your own loot after " .. OWN_NORATE_KILLS .. " kills (you have " .. row.looted .. ")."))) end
   for _, p in ipairs(row.parts or {}) do
-    say(("   %s %s: %s"):format(itemName(p.id), pct(p.chance),
-      p.each > 0 and (tipMoney(p.each) .. " each (" .. (p.src or "?") .. ")") or "NO PRICE (not on the AH in your last scan, no vendor value)"))
+    say(("   %s %s: %s, counts %s"):format(itemName(p.id), pct(p.chance), priceText(p.id),
+      p.each > 0 and tipMoney(p.each) or "nothing (no price)"))
+  end
+  for _, id in ipairs(row.seen or {}) do
+    say(("   %s ?: %s (rate unknown, not counted)"):format(itemName(id), priceText(id)))
   end
   if not row.coin then say("   Coin: unknown (no level in the data, or under 10 of your own kills near its level).") end
-  if row.perKill <= 0 then say("Nothing priced, so the tooltip stays silent for this mob.") end
+  if row.perKill <= 0 and not row.noRates then say("Nothing it drops has a price, so per kill shows ~0c.") end
 end
 
 local function hookUnitTooltip()

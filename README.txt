@@ -1,4 +1,4 @@
-GoldForge 0.7.2 (test build) for WoW: Forever, by Riedling
+GoldForge 0.7.3 (test build) for WoW: Forever, by Riedling
 ==========================================================
 
 GoldForge ranks the ways YOUR character can make gold right now: what to craft, which
@@ -40,8 +40,11 @@ Learn       Recipes you don't know yet, what they cost to learn, where, and how 
 Sell raw?   Whether a material is worth more sold as-is than crafted.
 Mobs        Gold per hour from mobs near your level. Search box: type part of a name or
             zone ("elder grey"). Right-click a row to hide a mob.
-            Hostile mobs in the world also show their value per kill in their tooltip
-            (hold Shift for all drops). The "Mob tooltips" button on this tab turns it off.
+            Hostile mobs in the world also show their value per kill in their tooltip,
+            with vendor and AH prices for their drops (hold Shift for all of them).
+            When ForeverDB has no drop rates for a mob yet, it says so; after you've
+            looted it 5 times, your own loot gives the number. The "Mob tooltips"
+            button on this tab turns it off.
 Fishing     Gold per hour by fishing zone at your skill.
 Gathering   Herbalism and mining zones by gold per hour.
 Flips       Limited-stock vendor items that sell for more on the auction house.

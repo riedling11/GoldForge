@@ -2,7 +2,7 @@
 -- Saved data, event dispatch, per-character record, slash commands.
 
 local ADDON, ns = ...
-ns.version = "0.7.2"
+ns.version = "0.7.3"
 ns.author = "Riedling"
 
 local DEFAULTS = {

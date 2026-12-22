@@ -16,7 +16,8 @@ FarmData.lua layout:
                                { {itemId, chance%}, ... },   common drops (>= RARE_CUTOFF)
                                { {itemId, chance%}, ... },   rare drops (top MAX_RARE)
                                verified,                     true if seen in Forever (spawn or drop)
-                               type }                        "Beast", "Humanoid", ... or nil (often unknown)
+                               type,                         "Beast", "Humanoid", ... or nil (often unknown)
+                               { itemId, ... } }             drops seen in Forever with no known rate (top MAX_SEEN)
   ns.FarmFish  = { { mapId, zone, side, skill, noEscapeSkill, { {itemId, %}, ... }, src, catches }, ... }
                  distribution sums to 100%; src "seen" = Forever catches, "classic" = rescaled Classic table
   ns.FarmItemNames = { [itemId] = name }   names of kept mob drops, for search
@@ -44,6 +45,7 @@ OUT = os.path.join(ADDON_DIR, "FarmData.lua")
 RARE_CUTOFF = 2.0   # % : below this a drop is "rare" (listed, not averaged)
 MAX_COMMON = 15
 MAX_RARE = 5
+MAX_SEEN = 12     # drops with no known rate kept per mob (shown, not averaged)
 MIN_CAUGHT = 50   # real Forever catches needed to trust them over Classic
 GATHER_SLUGS = ("herbalism", "mining")   # node-based gathering professions
 
@@ -96,15 +98,22 @@ def build_mobs():
         z = main_zone(d.get("locations"))
         if not z:
             continue
-        common, rare = [], []
+        common, rare, seen = [], [], []
         for dr in d.get("drops") or []:
             iid, ch = dr.get("itemId"), dr.get("chancePercent")
-            if not isinstance(iid, int) or ch is None or ch <= 0:
+            if not isinstance(iid, int):
+                continue
+            if ch is None or ch <= 0:
+                # seen dropping, rate unknown: listed in the tooltip, never averaged
+                if len(seen) < MAX_SEEN:
+                    seen.append(iid)
+                    if dr.get("name"):
+                        ITEM_NAMES[iid] = dr["name"]
                 continue
             (common if ch >= RARE_CUTOFF else rare).append((iid, float(ch)))
             if dr.get("name"):
                 ITEM_NAMES[iid] = dr["name"]
-        if not common and not rare:
+        if not common and not rare and not seen:
             continue
         common.sort(key=lambda t: -t[1])
         rare.sort(key=lambda t: -t[1])
@@ -114,7 +123,7 @@ def build_mobs():
         verified = any(l.get("seenInForever") for l in d.get("locations") or []) or any(
             str(dr.get("chanceSource") or "").startswith("seen") for dr in d.get("drops") or [])
         ctype = d.get("type") if d.get("type") not in (None, "", "Not specified") else None
-        mobs[d["id"]] = (d.get("name") or "?", lo, hi, z, common[:MAX_COMMON], rare[:MAX_RARE], verified, ctype)
+        mobs[d["id"]] = (d.get("name") or "?", lo, hi, z, common[:MAX_COMMON], rare[:MAX_RARE], verified, ctype, seen)
     return mobs
 
 
@@ -189,17 +198,18 @@ def main():
         "ns.FarmMobs = {",
     ]
     for nid in sorted(mobs):
-        name, lo, hi, (mapid, zone, x, y), common, rare, verified, ctype = mobs[nid]
-        out.append("  [%d] = { %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s }," % (
+        name, lo, hi, (mapid, zone, x, y), common, rare, verified, ctype, seen = mobs[nid]
+        out.append("  [%d] = { %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, { %s } }," % (
             nid, lua_str(name), num(lo), num(hi), num(mapid), lua_str(zone), num(x), num(y),
             drops_lua(common), drops_lua(rare), "true" if verified else "false",
-            lua_str(ctype) if ctype else "nil"))
+            lua_str(ctype) if ctype else "nil", ", ".join(str(i) for i in seen)))
     out.append("}")
     out.append("")
     kept = set()
-    for _, _, _, _, common, rare, _, _ in mobs.values():
+    for _, _, _, _, common, rare, _, _, seen in mobs.values():
         kept.update(i for i, _ in common)
         kept.update(i for i, _ in rare)
+        kept.update(seen)
     out.append("ns.FarmItemNames = {")
     for iid in sorted(kept):
         if iid in ITEM_NAMES:

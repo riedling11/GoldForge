@@ -1226,7 +1226,9 @@ local function helpText()
   item("Type in the search box to find a mob, zone or drop ('elder gray' finds Elder Gray Bear). 'Here' fills in your zone.")
   item("Click to pin the mob on the map. Right-click to hide one (/gf unhide brings them back).")
   item("Friendly mobs are removed once you've moused over them in game.")
-  item("Mouse over a hostile mob anywhere in the world: its tooltip shows what it's worth per kill and its best drop; hold Shift for every drop. The 'Mob tooltips' button on this tab turns that on or off.")
+  item("Mouse over a hostile mob anywhere in the world: its tooltip shows what it's worth per kill and its best drop with vendor and AH prices; hold Shift for every drop. The 'Mob tooltips' button on this tab turns that on or off.")
+  item("Some mobs have drops seen in Forever but no drop rates yet: the tooltip says 'drop rates not known yet' and lists them with a ?. Loot one 5 times and GoldForge uses your own loot instead.")
+  item("Items are valued at the better of what a merchant pays and what the AH pays after the cut.")
 
   head("Fishing and Gathering")
   para("Zones ranked by gold per hour from what you catch or gather there, at your skill. "
