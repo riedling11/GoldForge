@@ -557,14 +557,39 @@ local GOLD, GRAY, WHITE = { 1, 0.82, 0 }, { 0.62, 0.62, 0.62 }, { 0.9, 0.9, 0.9 
 
 -- "vendor 1s 25c · AH 2s 10c" for one item; "—" where there's no price,
 -- "…" while the game is still loading the item's data.
-local function priceText(itemID)
+local function itemPrices(itemID)
   local cached = not (C_Item.IsItemDataCachedByID) or C_Item.IsItemDataCachedByID(itemID)
   if not cached and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
   local vendor = ns.Prices.VendorSell(itemID)
+  if vendor and vendor <= 0 then vendor = nil end
   local ah = ns.Prices.SellPrice(itemID)
-  local v = (vendor and vendor > 0) and tipMoney(vendor) or (cached and "—" or "…")
-  return ("vendor %s · AH %s"):format(v, ah and tipMoney(ah) or "—")
+  local ahNet = ah and ah * (1 - ns.Setting("ahCut"))
+  local ahCounts = ahNet and (not vendor or ahNet >= vendor)   -- same rule as F.ItemValue
+  return ah and tipMoney(ah) or "—", vendor and tipMoney(vendor) or (cached and "—" or "…"), ahCounts, (vendor ~= nil and not ahCounts)
 end
+
+-- "AH 39s 00c · vendor 5c" (one line of text: chat, the Best line)
+local function priceText(itemID)
+  local ah, v = itemPrices(itemID)
+  return ("AH %s · vendor %s"):format(ah, v)
+end
+
+-- the right-hand table cell: the price that counts in white, the other dimmed
+local function priceCell(itemID)
+  local ah, v, ahCounts, vCounts = itemPrices(itemID)
+  local W, G = "|cffffffff", "|cff808080"
+  return (ahCounts and W or G) .. ah .. "|r" .. G .. "  ·  |r" .. (vCounts and W or G) .. v .. "|r"
+end
+
+-- item name in its quality colour
+local function qualityName(itemID)
+  local q = C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(itemID)
+  local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+  local name = itemName(itemID)
+  return c and c.hex and (c.hex .. name .. "|r") or name
+end
+
+local MAX_RATED_ROWS, MAX_SEEN_ROWS = 10, 6
 
 -- the unrated drop worth the most
 local function bestSeen(seen)
@@ -622,44 +647,59 @@ function F.AddMobTooltip(tooltip, unit)
       if not best or p.ev > best.ev then best = p end
     end
     if best then
-      tooltip:AddLine(("Best: %s %s  %s"):format(itemName(best.id), pct(best.chance), priceText(best.id)),
+      tooltip:AddLine(("Best: %s %s  ·  %s"):format(pct(best.chance), itemName(best.id), priceText(best.id)),
         WHITE[1], WHITE[2], WHITE[3])
     elseif #row.seen > 0 then
       local id = bestSeen(row.seen)
-      tooltip:AddLine(("Seen: %s  %s"):format(itemName(id), priceText(id)), WHITE[1], WHITE[2], WHITE[3])
+      tooltip:AddLine(("Seen: %s  ·  %s"):format(itemName(id), priceText(id)), WHITE[1], WHITE[2], WHITE[3])
     end
     tooltip:AddLine("Shift: all drops", 0.5, 0.5, 0.5)
   else
+    local G1, G2, G3 = GRAY[1], GRAY[2], GRAY[3]
+    local Y = "|cffffd100"
     local sorted = {}
     for _, p in ipairs(row.parts or {}) do sorted[#sorted + 1] = p end
     table.sort(sorted, function(a, b) return a.ev > b.ev end)
-    for _, p in ipairs(sorted) do
-      tooltip:AddDoubleLine(("  %s  %s"):format(itemName(p.id), pct(p.chance)), priceText(p.id),
-        WHITE[1], WHITE[2], WHITE[3], GRAY[1], GRAY[2], GRAY[3])
+    if #sorted > 0 or #row.seen > 0 then
+      tooltip:AddDoubleLine("Drop", "AH  ·  vendor", G1, G2, G3, G1, G2, G3)
+    end
+    for i, p in ipairs(sorted) do
+      if i > MAX_RATED_ROWS then
+        tooltip:AddLine(("   +%d more"):format(#sorted - MAX_RATED_ROWS), G1, G2, G3)
+        break
+      end
+      tooltip:AddDoubleLine(Y .. pct(p.chance) .. "|r   " .. qualityName(p.id), priceCell(p.id))
     end
     if #row.seen > 0 then
       local seen = {}
       for _, id in ipairs(row.seen) do seen[#seen + 1] = id end
       local cut = ns.Setting("ahCut")
       table.sort(seen, function(a, b) return F.ItemValue(a, cut) > F.ItemValue(b, cut) end)
-      for _, id in ipairs(seen) do
-        tooltip:AddDoubleLine(("  %s  ?"):format(itemName(id)), priceText(id),
-          WHITE[1], WHITE[2], WHITE[3], GRAY[1], GRAY[2], GRAY[3])
+      tooltip:AddLine("Seen, rate unknown (not counted)", G1, G2, G3)
+      for i, id in ipairs(seen) do
+        if i > MAX_SEEN_ROWS then
+          tooltip:AddLine(("   +%d more"):format(#seen - MAX_SEEN_ROWS), G1, G2, G3)
+          break
+        end
+        tooltip:AddDoubleLine(Y .. "  ?|r     " .. qualityName(id), priceCell(id))
       end
-      tooltip:AddLine("  ? = seen dropping in Forever, rate not known yet (not counted per kill)", GRAY[1], GRAY[2], GRAY[3], true)
     end
-    tooltip:AddLine("  Coin: " .. (row.coin and (tipMoney(row.coin) .. " per kill, " .. (row.coinFrom or "")) or
-      "unknown (no level in the data, or under 10 of your kills near its level)"), GRAY[1], GRAY[2], GRAY[3], true)
+    if row.coin then
+      tooltip:AddDoubleLine("Coin", tipMoney(row.coin) .. " per kill" .. (row.coinEst and " (est)" or ""),
+        G1, G2, G3, 1, 1, 1)
+    else
+      tooltip:AddDoubleLine("Coin", "unknown", G1, G2, G3, G1, G2, G3)
+    end
     if row.rare and #row.rare > 0 then
       local names = {}
       for i, r in ipairs(row.rare) do
         if i > 3 then break end
         names[#names + 1] = ("%s %s"):format(itemName(r[1]), pct(r[2]))
       end
-      tooltip:AddLine("  Rare (not averaged): " .. table.concat(names, ", "), GRAY[1], GRAY[2], GRAY[3], true)
+      tooltip:AddLine("Rare (not counted): " .. table.concat(names, ", "), G1, G2, G3, true)
     end
     if row.looted > 0 then
-      tooltip:AddLine(("  You've looted %d."):format(row.looted), GRAY[1], GRAY[2], GRAY[3])
+      tooltip:AddLine(("You've looted %d."):format(row.looted), G1, G2, G3)
     end
   end
   tooltip:Show() -- resize to fit the new lines
