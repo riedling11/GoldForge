@@ -4,7 +4,7 @@
 
 local ADDON, ns = ...
 
-ns.VendorMeta = { build = "1.60.1.71542", generated = "2026-12-22 00:59 UTC", items = 1843, vendors = 669 }
+ns.VendorMeta = { build = "1.60.1.71542", generated = "2026-12-22 17:02 UTC", items = 1843, vendors = 669 }
 
 ns.VendorNPC = {
   [54] = { "Corina Steele", "Elwynn Forest", 41.6, 65.8, 1429, "A" },

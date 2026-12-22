@@ -4,7 +4,7 @@
 
 local ADDON, ns = ...
 
-ns.OverlayMeta = { build = "1.60.1.71542", generated = "2026-12-22 00:33 UTC", source = "ForeverDB.net", professions = { "Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Fishing", "Herbalism", "Leatherworking", "Mining", "Skinning", "Tailoring" } }
+ns.OverlayMeta = { build = "1.60.1.71542", generated = "2026-12-22 17:02 UTC", source = "ForeverDB.net", professions = { "Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Fishing", "Herbalism", "Leatherworking", "Mining", "Skinning", "Tailoring" } }
 
 ns.OverlayGathered = {
   ["fishing"] = {
