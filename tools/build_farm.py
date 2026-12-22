@@ -95,9 +95,8 @@ def build_mobs():
             continue
         if d.get("rare") or d.get("rareElite") or d.get("boss") or d.get("instanceMapId"):
             continue
-        z = main_zone(d.get("locations"))
-        if not z:
-            continue
+        # no spawn location yet: kept for tooltips and search, not ranked or pinned
+        z = main_zone(d.get("locations")) or (None, "", None, None)
         common, rare, seen = [], [], []
         for dr in d.get("drops") or []:
             iid, ch = dr.get("itemId"), dr.get("chancePercent")

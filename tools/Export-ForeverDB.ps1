@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Exports profession recipe data from the ForeverDB API for GoldForge.
 
@@ -199,7 +199,7 @@ function Get-SkipReason($c) {
     }
     if (Get-Prop $c @('instanceMapId')) { return 'dungeon' }
     $locs = Get-Prop $c @('locations')
-    if ($null -eq $locs -or @($locs).Count -eq 0) { return 'no-location' }
+    # Mobs with no known spawn location are kept: GoldForge shows them in tooltips and search.
     $drops = Get-Prop $c @('dropCount')
     if ($null -ne $drops -and [int]$drops -lt $MinDrops) { return 'few-drops' }
     $cls = Get-Prop $c @('classification','rank')

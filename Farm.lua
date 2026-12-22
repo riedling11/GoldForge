@@ -341,7 +341,7 @@ end
 
 -- Everything GoldForge knows about one mob: value per kill, coin, kill rate, per hour.
 -- Shared by the Mobs tab and the unit tooltip, so both always agree.
-local function mobRow(id, m, char)
+local function mobRow(id, m, char, unitLevel)
   local cut = ns.Setting("ahCut")
   local own = (char and char.farm and char.farm.mobs) or {}
   local minL, maxL = m[2], m[3] or m[2]
@@ -368,8 +368,9 @@ local function mobRow(id, m, char)
   elseif m[11] and NO_COIN_TYPES[m[11]] then
     row.coin, row.coinFrom = 0, (m[11]:lower() .. "s don't drop coin")
   else
-    local c, n = F.CoinByLevel(maxL)
-    if c then row.coin, row.coinFrom, row.coinEst = c, ("estimate: your average near level " .. maxL .. ", " .. n .. " kills"), true end
+    local lvl = maxL or unitLevel -- no level in the data: use the level the game shows
+    local c, n = F.CoinByLevel(lvl)
+    if c then row.coin, row.coinFrom, row.coinEst = c, ("estimate: your average near level " .. lvl .. ", " .. n .. " kills"), true end
   end
   row.perKill = items + (row.coin or 0)
   if row.noRates then
@@ -402,11 +403,12 @@ local function mobRow(id, m, char)
   return row
 end
 
--- One mob by npcID, or nil if it isn't in the data.
-function F.MobRow(npcId)
+-- One mob by npcID, or nil if it isn't in the data. unitLevel (optional) is the
+-- level the game shows, used for the coin estimate when the data has no level.
+function F.MobRow(npcId, unitLevel)
   local m = ns.FarmMobs and ns.FarmMobs[npcId]
   if not m then return nil end
-  return mobRow(npcId, m, ns.Char())
+  return mobRow(npcId, m, ns.Char(), unitLevel)
 end
 
 function F.MobsIn(query, allLevels)
@@ -427,6 +429,7 @@ function F.MobsIn(query, allLevels)
       or GoldForgeDB.hiddenMobs[id]                         -- you hid it
       or (hideUnverified and not verified and reaction ~= "h") -- Classic-only, not confirmed by you
     local inRange = allLevels or (maxL and maxL >= lo and (minL or maxL) <= hi)
+    if not m[4] and #words == 0 then inRange = false end -- no spawn location: only found by search
     local found, matchedDrop = false, nil
     if not excluded and inRange then found, matchedDrop = matches(words, m) end
     if found then
@@ -586,7 +589,8 @@ function F.AddMobTooltip(tooltip, unit)
   if UnitIsPlayer(unit) or not UnitCanAttack("player", unit) or isCritter(unit) then return end
   local npc = npcFromGUID(UnitGUID(unit))
   if not npc then return end
-  local row = F.MobRow(npc)
+  local lv = UnitLevel and UnitLevel(unit)
+  local row = F.MobRow(npc, (lv and lv > 0) and lv or nil)
   local shift = IsShiftKeyDown and IsShiftKeyDown()
 
   -- not in the data
@@ -674,9 +678,10 @@ function F.ExplainTooltip()
   if not UnitCanAttack("player", unit) then say(name .. " isn't hostile to you, so no tooltip line.") return end
   local npc = npcFromGUID(UnitGUID(unit))
   if not npc then say("Couldn't read an NPC id for " .. name .. ".") return end
-  local row = F.MobRow(npc)
+  local lv = UnitLevel(unit)
+  local row = F.MobRow(npc, (lv and lv > 0) and lv or nil)
   if not row then
-    say(("%s (npc %d) isn't in GoldForge's mob data: ForeverDB has no drop rates or no spawn location for it yet."):format(name, npc))
+    say(("%s (npc %d) isn't in GoldForge's mob data: ForeverDB has no drops recorded for it yet, or it's elite, rare or in a dungeon."):format(name, npc))
     return
   end
   say(("%s (npc %d), level %s: items %s + coin %s = %s per kill."):format(name, npc, row.levelText,

@@ -163,7 +163,8 @@ local function pct(v) return v and ("%d%%"):format(math.floor(v * 100 + 0.5)) or
 
 COLUMNS.mobs = {
   { key = "name",    label = "Mob",          w = 180, fmt = mobName, left = true },
-  { key = "zone",    label = "Zone",         w = 115, fmt = function(r) return r.zone or "" end, left = true },
+  { key = "zone",    label = "Zone",         w = 115, left = true,
+    fmt = function(r) return (r.zone and r.zone ~= "") and r.zone or "|cff808080location unknown|r" end },
   { key = "perKill", label = "Per kill",     w = 85,  fmt = function(r) return money(r.perKill) end },
   { key = "coin",    label = "Coin",         w = 65,  fmt = coinText },
   { key = "perHour", label = "Gold / hour",  w = 95,  scale = true, fmt = perHour },
@@ -862,7 +863,11 @@ function UI.FarmTooltip(d)
 end
 
 local function setMapPin(d)
-  if not (d.mapId and d.x and d.y and C_Map and C_Map.SetUserWaypoint and UiMapPoint) then return end
+  if not (d.mapId and d.x and d.y) then
+    ns.Print(("No spawn location is known for %s yet, so there's nothing to pin."):format(d.name or "that"))
+    return
+  end
+  if not (C_Map and C_Map.SetUserWaypoint and UiMapPoint) then return end
   local ok = pcall(function()
     C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(d.mapId, d.x / 100, d.y / 100))
     if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
