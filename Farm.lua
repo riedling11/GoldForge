@@ -1,0 +1,507 @@
+-- GoldForge: Farm
+-- Loot logger (your own kills) + rankings for the Mobs, Fishing and Gathering tabs.
+--
+-- Theoretical rates (editable with /gf rate):
+--   mobs    60 kills/hour         fishing 200 casts/hour
+--   herbs   40 nodes/hour x 1.5 herbs per node
+-- Your own measured numbers replace the theory once there's enough of them:
+--   a mob with >= 30 looted kills uses your value per kill; with >= 10 minutes
+--   of farming time it also uses your kills per hour.
+--
+-- Rare drops (< 2% chance) are listed in tooltips but left out of every average.
+-- Item value: gray items at vendor price, everything else at a CONSERVATIVE AH
+-- price after the AH cut: the lower of today's price and the 14-day average, so
+-- one overpriced listing can't make a mob look like a gold mine. Vendor price if
+-- the AH has none. Each drop is assumed to be 1 item.
+-- Market depth: if farming would produce more of an item per hour than are
+-- listed on the AH right now, the row is flagged (the market may not absorb it).
+
+local ADDON, ns = ...
+local F = {}
+ns.Farm = F
+
+local HERBALISM, MINING, FISHING = 182, 186, 356
+-- node-based gathering professions: data key, skill line, display name, what you gather
+F.GATHER = {
+  { slug = "herbalism", skillLine = HERBALISM, name = "Herbalism", kind = "Herbs", what = "herb" },
+  { slug = "mining",    skillLine = MINING,    name = "Mining",    kind = "Mining", what = "ore" },
+}
+local MONEY_SLOT = (Enum and Enum.LootSlotType and Enum.LootSlotType.Money) or LOOT_SLOT_MONEY or 2
+local OWN_MIN_KILLS = 30
+local OWN_COIN_KILLS = 3   -- looted kills of a mob before its own coin average is used
+local NO_COIN_TYPES = { Beast = true, Critter = true } -- Classic: these never drop coin
+local OWN_MIN_SECONDS = 600
+local SESSION_GAP = 300   -- seconds between kills that still count as one farming session
+local GAP_CAP = 120       -- longest gap credited as farming time
+
+------------------------------------------------------------------------
+-- helpers
+------------------------------------------------------------------------
+
+local function rareCutoff()
+  return (ns.FarmMeta and ns.FarmMeta.rareCutoff) or 2
+end
+
+local function myFaction()
+  return UnitFactionGroup and UnitFactionGroup("player") or "Alliance"
+end
+
+local function sideOK(side)
+  return side == nil or side == "contested" or side == "" or side == myFaction()
+end
+
+local function farmDB(char)
+  char.farm = char.farm or {}
+  char.farm.mobs = char.farm.mobs or {}
+  -- v2: coinByLevel counts every looted kill (coin or not), so averages include zero-coin mobs
+  if char.farm.v ~= 2 then char.farm.coinByLevel = {} char.farm.v = 2 end
+  char.farm.coinByLevel = char.farm.coinByLevel or {}
+  return char.farm
+end
+
+-- Value of one item to you: gray -> vendor; else AH after cut; else vendor.
+function F.ItemValue(itemID, cut)
+  local q = C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(itemID)
+  if q == nil and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
+  local vendor = ns.Prices.VendorSell(itemID)
+  if q == 0 then return vendor or 0, "vendor" end
+  local sell, usedAvg = ns.Prices.SellPrice(itemID)
+  if sell then return sell * (1 - cut), usedAvg and "ah-avg" or "ah" end
+  if vendor then return vendor, "vendor" end
+  return 0, nil
+end
+
+local function npcFromGUID(guid)
+  if type(guid) ~= "string" then return nil end
+  local kind, _, _, _, _, id = strsplit("-", guid)
+  if kind == "Creature" then return tonumber(id) end
+  return nil
+end
+
+------------------------------------------------------------------------
+-- loot logger
+------------------------------------------------------------------------
+-- Forever fires LOOT_READY twice per window and LOOT_OPENED never, so a repeat
+-- within 1.5 s is ignored. Coin is measured as the change in your money
+-- between opening and closing the loot window, split across the corpses in it
+-- that showed a coin slot.
+
+local lastLootAt = -10
+local seenGUIDs, seenCount = {}, 0
+local openWindow -- { money, coinMobs = { {npc, level}, ... } }
+
+local function mobLevel(guid, npc)
+  if UnitGUID("target") == guid then return UnitLevel("target") end
+  if UnitGUID("mouseover") == guid then return UnitLevel("mouseover") end
+  local m = ns.FarmMobs and ns.FarmMobs[npc]
+  return m and (m[3] or m[2]) or nil
+end
+
+local function forget()
+  -- keep the corpse list from growing forever
+  if seenCount > 1000 then seenGUIDs, seenCount = {}, 0 end
+end
+
+local function onLootReady()
+  local now = GetTime()
+  if now - lastLootAt < 1.5 then return end
+  lastLootAt = now
+  local char = ns.Char()
+  if not char then return end
+  local farm = farmDB(char)
+
+  local bySource = {}
+  for slot = 1, (GetNumLootItems() or 0) do
+    local link = GetLootSlotLink(slot)
+    local itemID = link and tonumber(link:match("item:(%d+)"))
+    local isMoney = GetLootSlotType and GetLootSlotType(slot) == MONEY_SLOT
+    local src = { GetLootSourceInfo(slot) } -- guid1, qty1, guid2, qty2, ...
+    for i = 1, #src, 2 do
+      local guid, qty = src[i], src[i + 1] or 1
+      if npcFromGUID(guid) then
+        local s = bySource[guid] or { items = {}, coin = false }
+        bySource[guid] = s
+        if itemID then s.items[itemID] = (s.items[itemID] or 0) + qty end
+        if isMoney then s.coin = true end
+      end
+    end
+  end
+
+  local wallClock = time()
+  openWindow = { money = GetMoney(), coinMobs = {}, allMobs = {} }
+  for guid, s in pairs(bySource) do
+    if not seenGUIDs[guid] then
+      seenGUIDs[guid] = true
+      seenCount = seenCount + 1
+      local npc = npcFromGUID(guid)
+      local m = farm.mobs[npc] or { n = 0, items = {}, coin = 0, coinN = 0, t = 0 }
+      farm.mobs[npc] = m
+      m.n = m.n + 1
+      for id, q in pairs(s.items) do m.items[id] = (m.items[id] or 0) + q end
+      if m.last and wallClock - m.last < SESSION_GAP then
+        m.t = m.t + math.min(wallClock - m.last, GAP_CAP)
+      end
+      m.last = wallClock
+      local entry = { npc = npc, level = mobLevel(guid, npc) }
+      openWindow.allMobs[#openWindow.allMobs + 1] = entry
+      if s.coin then openWindow.coinMobs[#openWindow.coinMobs + 1] = entry end
+      ns.Debug(("looted npc %d (%d kills logged)"):format(npc, m.n))
+    end
+  end
+  forget()
+end
+
+-- Coin: the rise in your money across the loot window, split between the corpses
+-- that showed a coin slot. Every corpse (coin or not) counts toward the level average.
+local function onLootClosed()
+  local win = openWindow
+  openWindow = nil
+  if not win or #win.allMobs == 0 then return end
+  -- money arrives a moment after the window closes; measure shortly after
+  C_Timer.After(0.5, function()
+    local char = ns.Char()
+    if not char then return end
+    local farm = farmDB(char)
+    local delta = math.max(0, GetMoney() - win.money)
+    local share = (#win.coinMobs > 0) and (delta / #win.coinMobs) or 0
+    local hasCoin = {}
+    for _, cm in ipairs(win.coinMobs) do
+      hasCoin[cm] = true
+      local m = farm.mobs[cm.npc]
+      if m then m.coin, m.coinN = m.coin + share, m.coinN + 1 end
+    end
+    for _, e in ipairs(win.allMobs) do
+      if e.level then
+        local b = farm.coinByLevel[e.level] or { n = 0, c = 0 }
+        farm.coinByLevel[e.level] = b
+        b.n = b.n + 1
+        if hasCoin[e] then b.c = b.c + share end
+      end
+    end
+  end)
+end
+
+ns.On("LOOT_READY", onLootReady)
+ns.On("LOOT_OPENED", onLootReady)
+ns.On("LOOT_CLOSED", onLootClosed)
+
+------------------------------------------------------------------------
+-- hostility: learned from the game when you mouse over or target a mob.
+-- ForeverDB has no faction data for creatures, so this is the only reliable
+-- source. Stored per faction, account-wide: GoldForgeDB.reaction[faction][npcId].
+------------------------------------------------------------------------
+
+local function learnReaction(unit)
+  if not (UnitExists and UnitExists(unit)) or (UnitIsPlayer and UnitIsPlayer(unit)) then return end
+  local npc = npcFromGUID(UnitGUID(unit))
+  if not (npc and ns.FarmMobs and ns.FarmMobs[npc]) then return end
+  local faction = myFaction()
+  GoldForgeDB.reaction[faction] = GoldForgeDB.reaction[faction] or {}
+  local known = GoldForgeDB.reaction[faction]
+  local now = UnitCanAttack("player", unit) and "h" or "f"
+  if known[npc] ~= now then
+    known[npc] = now
+    if now == "f" then
+      ns.Debug(("%s is friendly to %s: hidden from Mobs"):format(UnitName(unit) or npc, faction))
+      ns.Debounce("reaction", 1, function() ns.UI.Refresh() end)
+    end
+  end
+end
+
+function F.Reaction(npc)
+  local r = GoldForgeDB.reaction[myFaction()]
+  return r and r[npc]
+end
+
+function F.Hide(npc)
+  GoldForgeDB.hiddenMobs[npc] = true
+end
+
+ns.On("UPDATE_MOUSEOVER_UNIT", function() learnReaction("mouseover") end)
+ns.On("PLAYER_TARGET_CHANGED", function() learnReaction("target") end)
+ns.On("NAME_PLATE_UNIT_ADDED", function(unit) learnReaction(unit) end)
+
+------------------------------------------------------------------------
+-- coin estimates
+------------------------------------------------------------------------
+
+-- Average coin per looted kill for mobs near this level (zero-coin kills included),
+-- from your own log. Needs 10+ kills within 2 levels.
+function F.CoinByLevel(level)
+  local char = ns.Char()
+  if not (char and char.farm and level) then return nil end
+  local n, c = 0, 0
+  for lv = level - 2, level + 2 do
+    local b = char.farm.coinByLevel[lv]
+    if b then n, c = n + b.n, c + b.c end
+  end
+  if n >= 10 then return c / n, n end
+  return nil
+end
+
+------------------------------------------------------------------------
+-- rankings
+------------------------------------------------------------------------
+
+local function priceDrops(list, cut, pctScale)
+  local total, parts, top, topEV = 0, {}, nil, -1
+  for _, d in ipairs(list or {}) do
+    local each, src = F.ItemValue(d[1], cut)
+    local ev = each * d[2] / 100
+    total = total + ev
+    parts[#parts + 1] = { id = d[1], chance = d[2], each = each, src = src, ev = ev }
+    if ev > topEV then top, topEV = d[1], ev end
+  end
+  return total, parts, top
+end
+
+-- Flag the most valuable drop whose hourly output exceeds what's listed on the AH now.
+-- perHourFactor: drops of an item per hour = chance% / 100 * perHourFactor
+local function depthWarning(parts, perHourFactor)
+  local worst
+  for _, p in ipairs(parts) do
+    local s = p.src and p.src:find("^ah") and ns.Prices.Supply(p.id)
+    local perHour = p.chance / 100 * perHourFactor
+    if s and s.listed and perHour >= 3 and perHour > s.listed then
+      if not worst or p.ev > worst.ev then
+        worst = { id = p.id, ev = p.ev, perHour = perHour, listed = s.listed }
+      end
+    end
+  end
+  return worst
+end
+
+local function itemName(id)
+  local n = C_Item.GetItemNameByID(id) or (ns.FarmItemNames and ns.FarmItemNames[id])
+  if not n and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+  return n or ("item " .. id)
+end
+F.ItemName = itemName
+
+------------------------------------------------------------------------
+-- search: every word must appear somewhere in the mob's name, zone or drop
+-- names. Case, punctuation and grey/gray don't matter; partial words match.
+------------------------------------------------------------------------
+
+local function norm(text)
+  text = (text or ""):lower():gsub("grey", "gray"):gsub("[%p]", "")
+  return text
+end
+
+local function queryWords(query)
+  local words = {}
+  for w in norm(query):gmatch("%S+") do words[#words + 1] = w end
+  return words
+end
+
+local function dropName(id)
+  return (ns.FarmItemNames and ns.FarmItemNames[id]) or C_Item.GetItemNameByID(id)
+end
+
+-- returns matched (bool), and the drop name that matched if the match came from a drop
+local function matches(words, m)
+  if #words == 0 then return true end
+  local base = norm(m[1] .. " " .. (m[5] or ""))
+  local dropTexts = {}
+  for _, list in ipairs({ m[8], m[9] }) do
+    for _, d in ipairs(list or {}) do
+      local n = dropName(d[1])
+      if n then dropTexts[#dropTexts + 1] = { norm(n), n } end
+    end
+  end
+  local matchedDrop
+  for _, w in ipairs(words) do
+    if not base:find(w, 1, true) then
+      local hit
+      for _, dt in ipairs(dropTexts) do
+        if dt[1]:find(w, 1, true) then hit = dt[2] break end
+      end
+      if not hit then return false end
+      matchedDrop = matchedDrop or hit
+    end
+  end
+  return true, matchedDrop
+end
+
+-- query: search text (optional); allLevels: ignore the level range.
+-- A search with no matches in your level range falls back to all levels
+-- (F.searchFellBack tells the UI to say so).
+function F.Mobs(query, allLevels)
+  local rows = F.MobsIn(query, allLevels)
+  F.searchFellBack = false
+  if #rows == 0 and not allLevels and #queryWords(query) > 0 then
+    rows = F.MobsIn(query, true)
+    F.searchFellBack = #rows > 0
+  end
+  return rows
+end
+
+function F.MobsIn(query, allLevels)
+  local rows = {}
+  local words = queryWords(query)
+  local char = ns.Char()
+  if not (char and ns.FarmMobs) then return rows end
+  local cut = ns.Setting("ahCut")
+  local level = char.level or UnitLevel("player")
+  local lo, hi = level - ns.Setting("mobLevelBelow"), level + ns.Setting("mobLevelAbove")
+  local kphDefault = ns.Setting("killsPerHour")
+  local own = (char.farm and char.farm.mobs) or {}
+  local showUnpriced = ns.Setting("showUnpriced")
+
+  local hideUnverified = ns.Setting("hideUnverified")
+  for id, m in pairs(ns.FarmMobs) do
+    local minL, maxL = m[2], m[3] or m[2]
+    local reaction = F.Reaction(id)
+    local verified = m[10] ~= false
+    local excluded = reaction == "f"                        -- friendly to your faction
+      or GoldForgeDB.hiddenMobs[id]                         -- you hid it
+      or (hideUnverified and not verified and reaction ~= "h") -- Classic-only, not confirmed by you
+    local inRange = allLevels or (maxL and maxL >= lo and (minL or maxL) <= hi)
+    local found, matchedDrop = false, nil
+    if not excluded and inRange then found, matchedDrop = matches(words, m) end
+    if found then
+      local items, parts, top = priceDrops(m[8], cut)
+      local row = {
+        npcId = id, name = m[1], minL = minL, maxL = maxL, mapId = m[4], zone = m[5], x = m[6], y = m[7],
+        parts = parts, rare = m[9], itemsPerKill = items, top = top and itemName(top), topID = top,
+        source = verified and "ForeverDB" or "Classic only",
+        verified = verified, hostile = reaction == "h", matchedDrop = matchedDrop,
+      }
+
+      local mine = own[id]
+      row.looted = mine and mine.n or 0
+      row.ctype = m[11]
+      if mine and mine.n >= OWN_COIN_KILLS then
+        -- your own average per looted kill, zero-coin kills included
+        row.coin = (mine.coin or 0) / mine.n
+        row.coinFrom = (mine.coinN or 0) == 0 and ("never dropped coin in your " .. mine.n .. " kills")
+          or ("your " .. mine.n .. " kills")
+      elseif m[11] and NO_COIN_TYPES[m[11]] then
+        row.coin, row.coinFrom = 0, (m[11]:lower() .. "s don't drop coin")
+      else
+        local c, n = F.CoinByLevel(maxL)
+        if c then row.coin, row.coinFrom, row.coinEst = c, ("estimate: your average near level " .. maxL .. ", " .. n .. " kills"), true end
+      end
+      row.perKill = items + (row.coin or 0)
+
+      if mine and mine.n >= OWN_MIN_KILLS then
+        -- measured value per kill, excluding this mob's rare drops
+        local rareSet = {}
+        for _, r in ipairs(m[9] or {}) do rareSet[r[1]] = true end
+        local value = 0
+        for itemID, count in pairs(mine.items) do
+          if not rareSet[itemID] then value = value + F.ItemValue(itemID, cut) * count end
+        end
+        row.perKill = value / mine.n + (row.coin or 0)
+        row.source = "you: " .. mine.n
+      end
+
+      row.kph = kphDefault
+      if mine and mine.t and mine.t >= OWN_MIN_SECONDS and mine.n > 1 then
+        row.kph = (mine.n - 1) / mine.t * 3600
+        row.kphMeasured = true
+      end
+      row.perHour = row.perKill * row.kph
+      row.depth = depthWarning(parts, row.kph)
+      row.levelText = (minL and maxL and minL ~= maxL) and (minL .. "-" .. maxL) or tostring(maxL or "?")
+
+      -- a search shows matches even when nothing they drop has a price yet
+      if row.perKill > 0 or showUnpriced or #words > 0 then rows[#rows + 1] = row end
+    end
+  end
+  return rows
+end
+
+function F.Fishing()
+  local rows = {}
+  local char = ns.Char()
+  local p = char and char.profs and char.profs[FISHING]
+  if not (p and ns.FarmFish) then return rows end
+  local skill, cut, casts = p.skill or 0, ns.Setting("ahCut"), ns.Setting("castsPerHour")
+  local rare = rareCutoff()
+
+  for _, z in ipairs(ns.FarmFish) do
+    local zoneSkill, noEscape = z[4], z[5]
+    if sideOK(z[3]) and zoneSkill and skill >= zoneSkill then
+      local common, rares = {}, {}
+      for _, d in ipairs(z[6]) do
+        if d[2] >= rare then common[#common + 1] = d else rares[#rares + 1] = d end
+      end
+      local perCatch, parts, top = priceDrops(common, cut)
+      -- catch chance: 100% at the no-escape skill, scaling down to the zone's minimum (approximate)
+      local catch = 1
+      if noEscape and skill < noEscape then
+        catch = math.max(0.1, (skill - zoneSkill) / (noEscape - zoneSkill))
+      end
+      local row = {
+        name = z[2], zone = z[2], side = z[3], zoneSkill = zoneSkill, noEscape = noEscape, skill = skill,
+        catch = catch, perCatch = perCatch, perCast = perCatch * catch, parts = parts, rare = rares,
+        top = top and itemName(top), topID = top, dataSrc = z[7], catches = z[8],
+      }
+      row.perHour = row.perCast * casts
+      row.depth = depthWarning(parts, catch * casts)
+      rows[#rows + 1] = row
+    end
+  end
+  return rows
+end
+
+-- Gathering professions this character has (from F.GATHER)
+function F.GatherProfessions()
+  local out, char = {}, ns.Char()
+  for _, g in ipairs(F.GATHER) do
+    if char and char.profs and char.profs[g.skillLine] then out[#out + 1] = g end
+  end
+  return out
+end
+
+-- Zones ranked for one node-based gathering profession, or all of yours (onlyName = nil)
+function F.Gather(onlyName)
+  local rows = {}
+  for _, g in ipairs(F.GatherProfessions()) do
+    if not onlyName or onlyName == g.name then
+      for _, r in ipairs(F.GatherFor(g)) do rows[#rows + 1] = r end
+    end
+  end
+  return rows
+end
+
+function F.Herbs() return F.Gather("Herbalism") end -- kept for older callers
+
+function F.GatherFor(g)
+  local rows = {}
+  local char = ns.Char()
+  local p = char and char.profs and char.profs[g.skillLine]
+  local data = ns.FarmGather and ns.FarmGather[g.slug]
+  if not (p and data) then return rows end
+  local skill, cut = p.skill or 0, ns.Setting("ahCut")
+  local nodesPerHour, yield = ns.Setting("nodesPerHour"), ns.Setting("herbsPerNode")
+
+  for _, z in ipairs(data.zones) do
+    if sideOK(z[3]) then
+      local weight, value, eligible, total, parts = 0, 0, 0, 0, {}
+      local top, topV, topID = nil, -1, nil
+      for _, n in ipairs(z[4]) do
+        total = total + 1
+        local node = data.nodes[n[1]]
+        if node and (node[1] or 0) <= skill then
+          eligible = eligible + 1
+          local each = F.ItemValue(node[2], cut)
+          weight = weight + n[2]
+          value = value + n[2] * each
+          parts[#parts + 1] = { name = n[1], id = node[2], spawns = n[2], each = each, skill = node[1] }
+          if n[2] * each > topV then top, topV, topID = n[1], n[2] * each, node[2] end
+        end
+      end
+      if eligible > 0 and weight > 0 then
+        local perNode = value / weight * yield
+        rows[#rows + 1] = {
+          prof = g.name, kind = g.kind, what = g.what, skill = skill,
+          name = z[2], zone = z[2], side = z[3], eligible = eligible, total = total,
+          spawns = weight, perNode = perNode, perHour = perNode * nodesPerHour, top = top, topID = topID, parts = parts,
+        }
+      end
+    end
+  end
+  return rows
+end

@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: GoldForge
+## Notes: Ranks the best ways to make gold from your professions and farming, using Auctionator prices. /gf
+## Author: Riedling
+## Version: 0.7.1
+## SavedVariables: GoldForgeDB
+## OptionalDeps: Auctionator
+## X-Data: ForeverDB.net (https://foreverdb.net), GPL v3.0
+## X-License: GPL-3.0 (see LICENSE.txt)
+## X-Category: Professions
+
+Core.lua
+Prices.lua
+Overlay.lua
+FarmData.lua
+VendorData.lua
+Recipes.lua
+Engine.lua
+Farm.lua
+Session.lua
+Flips.lua
+Sales.lua
+Best.lua
+UI.lua
+Options.lua

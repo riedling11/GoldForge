@@ -1,0 +1,12 @@
+# Raw ForeverDB export: carries identifiers for the API key used. Never commit.
+export/
+# Built zips go on the Releases page, not in the repo.
+dist/
+*.zip
+# Local test and editor clutter
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
