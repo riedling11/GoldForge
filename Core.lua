@@ -253,6 +253,8 @@ SlashCmdList.GOLDFORGE = function(msg)
     else ns.SetSetting("mobTooltip", not ns.Setting("mobTooltip")) end
     ns.Print("Mob tooltips " .. (ns.Setting("mobTooltip") and "on." or "off."))
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+  elseif cmd == "why" then
+    ns.Farm.ExplainTooltip()
   elseif cmd == "guide" then
     if not (GoldForgeFrame and GoldForgeFrame:IsShown()) then ns.UI.Toggle() end
     ns.UI.ShowHelp(true)
@@ -357,6 +359,7 @@ SlashCmdList.GOLDFORGE = function(msg)
     ns.Print("/gf            open or close the window")
     ns.Print("/gf guide      how GoldForge works, tab by tab")
     ns.Print("/gf tooltip [on|off]  mob value on hostile mob tooltips")
+    ns.Print("/gf why        what the mob tooltip knows about your target")
     ns.Print("/gf options    open the settings page (also Esc > Options > AddOns)")
     ns.Print("/gf status     what's been scanned")
     ns.Print("/gf cut <pct>  set the auction house cut (default 5)")

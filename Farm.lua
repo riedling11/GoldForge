@@ -594,6 +594,34 @@ function F.AddMobTooltip(tooltip, unit)
   tooltip:Show() -- resize to fit the new lines
 end
 
+-- /gf why: explain what the mob tooltip would show for your target (or mouseover), and why.
+F.tooltipHooked = nil
+function F.ExplainTooltip()
+  local unit = UnitExists("target") and "target" or (UnitExists("mouseover") and "mouseover") or nil
+  local say = ns.Print
+  say("Mob tooltips: " .. (ns.Setting("mobTooltip") and "on" or "OFF (/gf tooltip on)")
+    .. ", hook: " .. (F.tooltipHooked or "NOT installed"))
+  if not unit then say("Target a mob first.") return end
+  local name = UnitName(unit) or "?"
+  if UnitIsPlayer(unit) then say(name .. " is a player.") return end
+  if not UnitCanAttack("player", unit) then say(name .. " isn't hostile to you, so no tooltip line.") return end
+  local npc = npcFromGUID(UnitGUID(unit))
+  if not npc then say("Couldn't read an NPC id for " .. name .. ".") return end
+  local row = F.MobRow(npc)
+  if not row then
+    say(("%s (npc %d) isn't in GoldForge's mob data: ForeverDB has no drop rates or no spawn location for it yet."):format(name, npc))
+    return
+  end
+  say(("%s (npc %d), level %s: items %s + coin %s = %s per kill."):format(name, npc, row.levelText,
+    tipMoney(row.itemsPerKill), row.coin and tipMoney(row.coin) or "unknown", tipMoney(row.perKill)))
+  for _, p in ipairs(row.parts or {}) do
+    say(("   %s %s: %s"):format(itemName(p.id), pct(p.chance),
+      p.each > 0 and (tipMoney(p.each) .. " each (" .. (p.src or "?") .. ")") or "NO PRICE (not on the AH in your last scan, no vendor value)"))
+  end
+  if not row.coin then say("   Coin: unknown (no level in the data, or under 10 of your own kills near its level).") end
+  if row.perKill <= 0 then say("Nothing priced, so the tooltip stays silent for this mob.") end
+end
+
 local function hookUnitTooltip()
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType
     and Enum.TooltipDataType.Unit then
@@ -602,11 +630,13 @@ local function hookUnitTooltip()
       local _, unit = tooltip:GetUnit()
       pcall(F.AddMobTooltip, tooltip, unit)
     end)
+    F.tooltipHooked = "TooltipDataProcessor"
   elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
+    local ok = pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", function(tooltip)
       local _, unit = tooltip:GetUnit()
       pcall(F.AddMobTooltip, tooltip, unit)
     end)
+    F.tooltipHooked = ok and "OnTooltipSetUnit" or nil
   end
 end
 
