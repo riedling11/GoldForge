@@ -169,6 +169,22 @@ local function build()
     ns.Print(n .. " hidden mob(s) shown again.")
     refreshWindow()
   end)
+  local tipBtn = button(panel, "", R + 158, y - 100, 140, function(self)
+    ns.SetSetting("mobTooltip", not ns.Setting("mobTooltip"))
+    self.Sync()
+    refreshWindow()
+  end)
+  tipBtn.Sync = function()
+    tipBtn:SetText(ns.Setting("mobTooltip") and "Mob tooltips: On" or "Mob tooltips: Off")
+  end
+  tipBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Mob tooltips", 1, 1, 1)
+    GameTooltip:AddLine("Hostile mobs show their value per kill and best drop when you mouse over them. Hold Shift for every drop. Click to turn on or off.", nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  tipBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  controls[#controls + 1] = tipBtn
 
   y = -318
   header(panel, "Farming session box", R, y)

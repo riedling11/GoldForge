@@ -2,7 +2,7 @@
 -- Saved data, event dispatch, per-character record, slash commands.
 
 local ADDON, ns = ...
-ns.version = "0.7.1"
+ns.version = "0.7.2"
 ns.author = "Riedling"
 
 local DEFAULTS = {
@@ -26,7 +26,8 @@ local DEFAULTS = {
   frameStyle = "native", -- "native" (Blizzard window + bottom tabs) or "plain"
   flipMinMargin = 0.15,  -- Flips tab: minimum profit as a share of the vendor price
   flipMinProfit = 20,    -- Flips tab: minimum profit per item, copper
-  darkmoon = false,      -- include Darkmoon Faire vendors (they're only there while the Faire is in town)
+  darkmoon = false,
+  mobTooltip = true,     -- add value per kill + best drop to hostile mob tooltips      -- include Darkmoon Faire vendors (they're only there while the Faire is in town)
   sessionPos = nil,      -- { point, x, y } of the session readout
 }
 
@@ -246,6 +247,12 @@ SlashCmdList.GOLDFORGE = function(msg)
   local cmd, rest = msg:match("^(%S*)%s*(.*)$")
   if cmd == "" then
     ns.UI.Toggle()
+  elseif cmd == "tooltip" or cmd == "tooltips" then
+    if rest == "on" then ns.SetSetting("mobTooltip", true)
+    elseif rest == "off" then ns.SetSetting("mobTooltip", false)
+    else ns.SetSetting("mobTooltip", not ns.Setting("mobTooltip")) end
+    ns.Print("Mob tooltips " .. (ns.Setting("mobTooltip") and "on." or "off."))
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
   elseif cmd == "guide" then
     if not (GoldForgeFrame and GoldForgeFrame:IsShown()) then ns.UI.Toggle() end
     ns.UI.ShowHelp(true)
@@ -349,6 +356,7 @@ SlashCmdList.GOLDFORGE = function(msg)
   else
     ns.Print("/gf            open or close the window")
     ns.Print("/gf guide      how GoldForge works, tab by tab")
+    ns.Print("/gf tooltip [on|off]  mob value on hostile mob tooltips")
     ns.Print("/gf options    open the settings page (also Esc > Options > AddOns)")
     ns.Print("/gf status     what's been scanned")
     ns.Print("/gf cut <pct>  set the auction house cut (default 5)")

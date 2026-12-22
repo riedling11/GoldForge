@@ -336,19 +336,78 @@ function F.Mobs(query, allLevels)
   return rows
 end
 
+-- Everything GoldForge knows about one mob: value per kill, coin, kill rate, per hour.
+-- Shared by the Mobs tab and the unit tooltip, so both always agree.
+local function mobRow(id, m, char)
+  local cut = ns.Setting("ahCut")
+  local own = (char and char.farm and char.farm.mobs) or {}
+  local minL, maxL = m[2], m[3] or m[2]
+  local reaction = F.Reaction(id)
+  local verified = m[10] ~= false
+  local items, parts, top = priceDrops(m[8], cut)
+  local row = {
+    npcId = id, name = m[1], minL = minL, maxL = maxL, mapId = m[4], zone = m[5], x = m[6], y = m[7],
+    parts = parts, rare = m[9], itemsPerKill = items, top = top and itemName(top), topID = top,
+    source = verified and "ForeverDB" or "Classic only",
+    verified = verified, hostile = reaction == "h",
+  }
+
+  local mine = own[id]
+  row.looted = mine and mine.n or 0
+  row.ctype = m[11]
+  if mine and mine.n >= OWN_COIN_KILLS then
+    -- your own average per looted kill, zero-coin kills included
+    row.coin = (mine.coin or 0) / mine.n
+    row.coinFrom = (mine.coinN or 0) == 0 and ("never dropped coin in your " .. mine.n .. " kills")
+      or ("your " .. mine.n .. " kills")
+  elseif m[11] and NO_COIN_TYPES[m[11]] then
+    row.coin, row.coinFrom = 0, (m[11]:lower() .. "s don't drop coin")
+  else
+    local c, n = F.CoinByLevel(maxL)
+    if c then row.coin, row.coinFrom, row.coinEst = c, ("estimate: your average near level " .. maxL .. ", " .. n .. " kills"), true end
+  end
+  row.perKill = items + (row.coin or 0)
+
+  if mine and mine.n >= OWN_MIN_KILLS then
+    -- measured value per kill, excluding this mob's rare drops
+    local rareSet = {}
+    for _, r in ipairs(m[9] or {}) do rareSet[r[1]] = true end
+    local value = 0
+    for itemID, count in pairs(mine.items) do
+      if not rareSet[itemID] then value = value + F.ItemValue(itemID, cut) * count end
+    end
+    row.perKill = value / mine.n + (row.coin or 0)
+    row.source = "you: " .. mine.n
+  end
+
+  row.kph = ns.Setting("killsPerHour")
+  if mine and mine.t and mine.t >= OWN_MIN_SECONDS and mine.n > 1 then
+    row.kph = (mine.n - 1) / mine.t * 3600
+    row.kphMeasured = true
+  end
+  row.perHour = row.perKill * row.kph
+  row.depth = depthWarning(parts, row.kph)
+  row.levelText = (minL and maxL and minL ~= maxL) and (minL .. "-" .. maxL) or tostring(maxL or "?")
+  return row
+end
+
+-- One mob by npcID, or nil if it isn't in the data.
+function F.MobRow(npcId)
+  local m = ns.FarmMobs and ns.FarmMobs[npcId]
+  if not m then return nil end
+  return mobRow(npcId, m, ns.Char())
+end
+
 function F.MobsIn(query, allLevels)
   local rows = {}
   local words = queryWords(query)
   local char = ns.Char()
   if not (char and ns.FarmMobs) then return rows end
-  local cut = ns.Setting("ahCut")
   local level = char.level or UnitLevel("player")
   local lo, hi = level - ns.Setting("mobLevelBelow"), level + ns.Setting("mobLevelAbove")
-  local kphDefault = ns.Setting("killsPerHour")
-  local own = (char.farm and char.farm.mobs) or {}
   local showUnpriced = ns.Setting("showUnpriced")
-
   local hideUnverified = ns.Setting("hideUnverified")
+
   for id, m in pairs(ns.FarmMobs) do
     local minL, maxL = m[2], m[3] or m[2]
     local reaction = F.Reaction(id)
@@ -360,51 +419,8 @@ function F.MobsIn(query, allLevels)
     local found, matchedDrop = false, nil
     if not excluded and inRange then found, matchedDrop = matches(words, m) end
     if found then
-      local items, parts, top = priceDrops(m[8], cut)
-      local row = {
-        npcId = id, name = m[1], minL = minL, maxL = maxL, mapId = m[4], zone = m[5], x = m[6], y = m[7],
-        parts = parts, rare = m[9], itemsPerKill = items, top = top and itemName(top), topID = top,
-        source = verified and "ForeverDB" or "Classic only",
-        verified = verified, hostile = reaction == "h", matchedDrop = matchedDrop,
-      }
-
-      local mine = own[id]
-      row.looted = mine and mine.n or 0
-      row.ctype = m[11]
-      if mine and mine.n >= OWN_COIN_KILLS then
-        -- your own average per looted kill, zero-coin kills included
-        row.coin = (mine.coin or 0) / mine.n
-        row.coinFrom = (mine.coinN or 0) == 0 and ("never dropped coin in your " .. mine.n .. " kills")
-          or ("your " .. mine.n .. " kills")
-      elseif m[11] and NO_COIN_TYPES[m[11]] then
-        row.coin, row.coinFrom = 0, (m[11]:lower() .. "s don't drop coin")
-      else
-        local c, n = F.CoinByLevel(maxL)
-        if c then row.coin, row.coinFrom, row.coinEst = c, ("estimate: your average near level " .. maxL .. ", " .. n .. " kills"), true end
-      end
-      row.perKill = items + (row.coin or 0)
-
-      if mine and mine.n >= OWN_MIN_KILLS then
-        -- measured value per kill, excluding this mob's rare drops
-        local rareSet = {}
-        for _, r in ipairs(m[9] or {}) do rareSet[r[1]] = true end
-        local value = 0
-        for itemID, count in pairs(mine.items) do
-          if not rareSet[itemID] then value = value + F.ItemValue(itemID, cut) * count end
-        end
-        row.perKill = value / mine.n + (row.coin or 0)
-        row.source = "you: " .. mine.n
-      end
-
-      row.kph = kphDefault
-      if mine and mine.t and mine.t >= OWN_MIN_SECONDS and mine.n > 1 then
-        row.kph = (mine.n - 1) / mine.t * 3600
-        row.kphMeasured = true
-      end
-      row.perHour = row.perKill * row.kph
-      row.depth = depthWarning(parts, row.kph)
-      row.levelText = (minL and maxL and minL ~= maxL) and (minL .. "-" .. maxL) or tostring(maxL or "?")
-
+      local row = mobRow(id, m, char)
+      row.matchedDrop = matchedDrop
       -- a search shows matches even when nothing they drop has a price yet
       if row.perKill > 0 or showUnpriced or #words > 0 then rows[#rows + 1] = row end
     end
@@ -505,3 +521,101 @@ function F.GatherFor(g)
   end
   return rows
 end
+
+------------------------------------------------------------------------
+-- Mob tooltip: what a hostile mob is worth, added to the game tooltip.
+-- Two lines by default; hold Shift for every drop and where the coin figure
+-- comes from. Silent for friendly units, players, unknown mobs and in combat.
+-- Setting: mobTooltip (button on the Mobs tab, options page, /gf tooltip).
+------------------------------------------------------------------------
+
+local function tipMoney(c)
+  c = math.floor((c or 0) + 0.5)
+  local g, s2, cp = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+  if g > 0 then return ("%dg %02ds"):format(g, s2) end
+  if s2 > 0 then return ("%ds %02dc"):format(s2, cp) end
+  return cp .. "c"
+end
+
+local function pct(c) return c >= 10 and ("%.0f%%"):format(c) or ("%.1f%%"):format(c) end
+
+local GOLD, GRAY, WHITE = { 1, 0.82, 0 }, { 0.62, 0.62, 0.62 }, { 0.9, 0.9, 0.9 }
+
+function F.AddMobTooltip(tooltip, unit)
+  if not ns.Setting("mobTooltip") then return end
+  if InCombatLockdown and InCombatLockdown() then return end
+  if not (unit and UnitExists and UnitExists(unit)) then return end
+  if UnitIsPlayer(unit) or not UnitCanAttack("player", unit) then return end
+  local npc = npcFromGUID(UnitGUID(unit))
+  local row = npc and F.MobRow(npc)
+  if not row or (row.perKill or 0) <= 0 then return end
+
+  local line = "GoldForge: ~" .. tipMoney(row.perKill) .. " per kill"
+  if row.kphMeasured then
+    line = line .. ("  ·  ~%s/hr at your pace"):format(tipMoney(row.perHour))
+  end
+  if row.coinEst then line = line .. " (coin est)" end
+  tooltip:AddLine(line, GOLD[1], GOLD[2], GOLD[3])
+
+  -- best drop by expected value
+  local best
+  for _, p in ipairs(row.parts or {}) do
+    if p.ev > 0 and (not best or p.ev > best.ev) then best = p end
+  end
+
+  if IsShiftKeyDown and IsShiftKeyDown() then
+    local sorted = {}
+    for _, p in ipairs(row.parts or {}) do sorted[#sorted + 1] = p end
+    table.sort(sorted, function(a, b) return a.ev > b.ev end)
+    for _, p in ipairs(sorted) do
+      tooltip:AddDoubleLine(("  %s  %s"):format(itemName(p.id), pct(p.chance)),
+        p.each > 0 and ("%s each%s"):format(tipMoney(p.each), p.src == "ah-avg" and " (14d avg)" or "") or "no price",
+        WHITE[1], WHITE[2], WHITE[3], GRAY[1], GRAY[2], GRAY[3])
+    end
+    if row.coin and row.coin > 0 then
+      tooltip:AddDoubleLine("  Coin", tipMoney(row.coin) .. " per kill", WHITE[1], WHITE[2], WHITE[3], GRAY[1], GRAY[2], GRAY[3])
+    end
+    if row.coinFrom then tooltip:AddLine("  Coin: " .. row.coinFrom, GRAY[1], GRAY[2], GRAY[3], true) end
+    if row.rare and #row.rare > 0 then
+      local names = {}
+      for i, r in ipairs(row.rare) do
+        if i > 3 then break end
+        names[#names + 1] = ("%s %s"):format(itemName(r[1]), pct(r[2]))
+      end
+      tooltip:AddLine("  Rare (not averaged): " .. table.concat(names, ", "), GRAY[1], GRAY[2], GRAY[3], true)
+    end
+    if row.looted > 0 then
+      tooltip:AddLine(("  You've looted %d."):format(row.looted), GRAY[1], GRAY[2], GRAY[3])
+    end
+  elseif best then
+    tooltip:AddLine(("Best: %s %s (%s)  |cff808080Shift: all drops|r"):format(itemName(best.id), pct(best.chance), tipMoney(best.each)),
+      WHITE[1], WHITE[2], WHITE[3])
+  end
+  tooltip:Show() -- resize to fit the new lines
+end
+
+local function hookUnitTooltip()
+  if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType
+    and Enum.TooltipDataType.Unit then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip)
+      if tooltip ~= GameTooltip then return end
+      local _, unit = tooltip:GetUnit()
+      pcall(F.AddMobTooltip, tooltip, unit)
+    end)
+  elseif GameTooltip and GameTooltip.HookScript then
+    GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
+      local _, unit = tooltip:GetUnit()
+      pcall(F.AddMobTooltip, tooltip, unit)
+    end)
+  end
+end
+
+ns.On("PLAYER_LOGIN", hookUnitTooltip)
+
+-- pressing or releasing Shift redraws the tooltip with or without the full list
+ns.On("MODIFIER_STATE_CHANGED", function(key)
+  if not (key == "LSHIFT" or key == "RSHIFT") then return end
+  if not (GameTooltip and GameTooltip:IsShown() and ns.Setting("mobTooltip")) then return end
+  local _, unit = GameTooltip:GetUnit()
+  if unit == "mouseover" and UnitExists("mouseover") then GameTooltip:SetUnit("mouseover") end
+end)

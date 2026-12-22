@@ -2,7 +2,7 @@
 ## Title: GoldForge
 ## Notes: Ranks the best ways to make gold from your professions and farming, using Auctionator prices. /gf
 ## Author: Riedling
-## Version: 0.7.1
+## Version: 0.7.2
 ## SavedVariables: GoldForgeDB
 ## OptionalDeps: Auctionator
 ## X-Data: ForeverDB.net (https://foreverdb.net), GPL v3.0

@@ -464,7 +464,8 @@ local GUIDE = {
       "Coin marked 'est' is your average near that level until you've looted the mob 3 times.",
       "An orange ! means you'd farm more of an item per hour than the AH has listed.",
       "Click: map pin. Right-click: hide a mob. 'Here' searches your current zone.",
-      "Mousing over a mob in game teaches GoldForge whether it's friendly to you." } },
+      "Mousing over a mob in game teaches GoldForge whether it's friendly to you.",
+      "Mob tooltips: hostile mobs show their value per kill when you mouse over them (Shift for all drops)." } },
   fish = { "Zones you can fish, ranked by gold per hour from what's caught there.",
     { "Catches use what ForeverDB players caught in Forever where there's enough data.",
       "Catch % is approximate below the 'no-miss' skill. {casts} casts/hr is the assumed pace." } },
@@ -593,6 +594,7 @@ function UI.Refresh()
     cb:SetChecked(ns.Setting(cb.settingKey) and true or false)
   end
   if frame.sessionReset then frame.sessionReset:SetEnabled(ns.Setting("sessionShow") and true or false) end
+  if frame.tipToggle then frame.tipToggle.Sync() end
   layoutProfButtons()
   updateGuide()
   local filter = (PROF_TABS[state.tab] and state.prof) or (state.tab == "herbs" and state.gatherProf) or nil
@@ -1199,6 +1201,7 @@ local function helpText()
   item("Type in the search box to find a mob, zone or drop ('elder gray' finds Elder Gray Bear). 'Here' fills in your zone.")
   item("Click to pin the mob on the map. Right-click to hide one (/gf unhide brings them back).")
   item("Friendly mobs are removed once you've moused over them in game.")
+  item("Mouse over a hostile mob anywhere in the world: its tooltip shows what it's worth per kill and its best drop; hold Shift for every drop. The 'Mob tooltips' button on this tab turns that on or off.")
 
   head("Fishing and Gathering")
   para("Zones ranked by gold per hour from what you catch or gather there, at your skill. "
@@ -1402,6 +1405,28 @@ local function create()
     ns.SetSetting("mobAllLevels", self:GetChecked() and true or false)
     UI.Refresh()
   end)
+
+  -- on/off button for the mob tooltip lines (setting mobTooltip)
+  local tipToggle = CreateFrame("Button", nil, search, "UIPanelButtonTemplate")
+  tipToggle:SetSize(124, 20)
+  tipToggle:SetPoint("LEFT", allText, "RIGHT", 18, 0)
+  tipToggle.Sync = function()
+    tipToggle:SetText(ns.Setting("mobTooltip") and "Mob tooltips: On" or "Mob tooltips: Off")
+  end
+  tipToggle:SetScript("OnClick", function(self)
+    ns.SetSetting("mobTooltip", not ns.Setting("mobTooltip"))
+    self.Sync()
+  end)
+  tipToggle:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText("Mob tooltips")
+    GameTooltip:AddLine("Mouse over a hostile mob to see what it's worth per kill and its best drop. Hold Shift for every drop.", 1, 1, 1, true)
+    GameTooltip:AddLine("Click to turn on or off.", 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+  end)
+  tipToggle:SetScript("OnLeave", GameTooltip_Hide)
+  tipToggle.Sync()
+  frame.tipToggle = tipToggle
   search:Hide()
 
   -- profession filter row (Craft / Learn / Sell raw)
