@@ -920,6 +920,7 @@ local function pinLearnPlace(d)
 end
 
 local selectTab -- defined below
+local layoutChecks -- defined below
 
 local function onRowClick(row, button)
   local d = row.data
@@ -968,6 +969,7 @@ local function makeCheck(parent, label, settingKey, x)
   local fs = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   fs:SetPoint("LEFT", cb, "RIGHT", 2, 0)
   fs:SetText(label)
+  cb.label = fs
   cb:SetChecked(ns.Setting(settingKey) and true or false)
   cb.settingKey = settingKey
   UI.checks = UI.checks or {}
@@ -977,6 +979,28 @@ local function makeCheck(parent, label, settingKey, x)
     UI.Refresh()
   end)
   return cb
+end
+
+-- Place the checkboxes this tab shows left to right, each after the previous
+-- one's label, then the Reset session button. Widths come from the label text,
+-- so a longer label never overlaps its neighbour.
+function layoutChecks()
+  if not frame then return end
+  local order = { frame.freeCheck, frame.unpricedCheck, frame.verifiedCheck, frame.learnableCheck,
+    frame.darkmoonCheck, frame.sessionCheck }
+  local x = 0
+  for _, cb in ipairs(order) do
+    if cb and cb:IsShown() then
+      cb:ClearAllPoints()
+      cb:SetPoint("TOPLEFT", frame, "TOPLEFT", L.xTop + x, L.yChecks)
+      local w = cb.label and cb.label.GetStringWidth and cb.label:GetStringWidth() or 150
+      x = x + 26 + math.ceil(w) + 18
+    end
+  end
+  if frame.sessionReset and frame.sessionReset:IsShown() then
+    frame.sessionReset:ClearAllPoints()
+    frame.sessionReset:SetPoint("TOPLEFT", frame, "TOPLEFT", L.xTop + x, L.yChecks - 2)
+  end
 end
 
 function selectTab(tab)
@@ -1013,6 +1037,7 @@ function selectTab(tab)
   if frame.mobSearch then
     if tab == "mobs" then frame.mobSearch:Show() else frame.mobSearch:Hide() end
   end
+  layoutChecks()
   UI.Refresh()
 end
 
@@ -1314,7 +1339,7 @@ local function create()
   createHelpButton()
 
   frame.freeCheck = makeCheck(frame, "My gathered materials cost nothing", "herbsFree", 0)
-  makeCheck(frame, "Show rows without prices", "showUnpriced", 250)
+  frame.unpricedCheck = makeCheck(frame, "Show rows without prices", "showUnpriced", 250)
   frame.learnableCheck = makeCheck(frame, "Only what I can learn now", "learnableOnly", 450)
   frame.verifiedCheck = makeCheck(frame, "Hide mobs not seen in Forever", "hideUnverified", 0)
   frame.darkmoonCheck = makeCheck(frame, "Include Darkmoon Faire vendors", "darkmoon", 450)
