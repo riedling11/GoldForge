@@ -33,21 +33,43 @@ First 10 minutes
 
 The tabs
 --------
-Best now    The top picks from every other tab, side by side.
+Best now    The top 5 from farming, crafting and flips, plus a getting-started
+            checklist until GoldForge has everything it needs.
 Crafting    Recipes you know, ranked by profit per craft (sale price minus materials).
+            Click for an Auctionator shopping list of the materials. Once you've sold
+            some, "You sell" shows your own sell rate from your auction mail.
 Learn       Recipes you don't know yet, what they cost to learn, where, and how many
-            crafts pay that back. Click to pin the closest trainer or vendor.
-Sell raw?   Whether a material is worth more sold as-is than crafted.
-Mobs        Gold per hour from mobs near your level. Search box: type part of a name or
-            zone ("elder grey"). Right-click a row to hide a mob.
-            Hostile mobs in the world also show their value per kill in their tooltip,
-            with vendor and AH prices for their drops (hold Shift for all of them).
-            When ForeverDB has no drop rates for a mob yet, it says so; after you've
-            looted it 5 times, your own loot gives the number. The "Mob tooltips"
-            button on this tab turns it off.
+            crafts pay that back. Click to pin the nearest trainer or vendor.
+Sell raw?   Whether a material in your bags is worth more sold as-is than crafted.
+Mobs        Gold per hour from mobs near your level. Search box: type part of a name,
+            zone or drop ("elder grey"); "Here" fills in your zone; "All levels" drops
+            the level filter. Click to pin a mob; right-click to hide it.
 Fishing     Gold per hour by fishing zone at your skill.
 Gathering   Herbalism and mining zones by gold per hour.
-Flips       Limited-stock vendor items that sell for more on the auction house.
+Flips       Limited-stock vendor items that sell for more on the auction house. Click to
+            pin the nearest vendor; shift-click to search the AH. Darkmoon Faire vendors
+            are hidden unless you tick "Include Darkmoon Faire vendors".
+
+
+Mob tooltips
+------------
+Mouse over any hostile mob in the world to see what it's worth per kill and its best
+drop, with AH and vendor prices. Hold Shift for a table of every drop.
+- "drop rates not known yet": ForeverDB has seen its drops but not how often. Loot it
+  5 times and GoldForge uses your own loot instead.
+- "no drop data for this mob yet": nothing is known about it.
+- Turn it off with the "Mob tooltips" button on the Mobs tab, the options page, or
+  /gf tooltip off.
+- /gf why (with a mob targeted) explains exactly what GoldForge knows about it.
+
+
+Other things
+------------
+- Farming session box: tick "Show farming session box" on a farming tab to see what
+  you've actually looted and your real gold per hour. "Reset session" starts over.
+- Minimap button: click to open GoldForge. Hide it on the options page.
+- Your sales: GoldForge reads "Auction successful" and "Auction expired" mail to learn
+  what actually sells for you. Best now's crafting section uses it.
 
 
 Settings
@@ -63,6 +85,8 @@ How to read the numbers
 - An orange "!" means you'd produce more per hour than the AH usually has listed;
   selling it all would push the price down.
 - Coin per kill shows "est" until you've looted a mob 3 times yourself.
+- Items are valued at the better of what a merchant pays and what the AH pays after
+  the cut.
 
 
 Testing: what I'd like to hear
@@ -71,7 +95,7 @@ Testing: what I'd like to hear
   wrong place, a recipe you can't actually learn.
 - Lua errors. Turn them on with:  /console scriptErrors 1
 - With any report, include: a screenshot, your level and professions, and the output
-  of /gf status.
+  of /gf status. For a mob that looks wrong, also target it and send /gf why.
 
 
 Credits and license

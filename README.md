@@ -4,7 +4,17 @@ A World of Warcraft: Forever addon that ranks the ways **your** character can ma
 
 It combines your level, professions, known recipes and bags with auction prices from [Auctionator](https://www.curseforge.com/wow/addons/auctionator) and a game-data set from [ForeverDB.net](https://foreverdb.net).
 
-**Status:** 0.7.x test builds. Not yet on CurseForge.
+**Status:** 0.7.x test builds. Not yet on CurseForge. [Download the latest test build](../../releases).
+
+## What it does
+
+- **Best now:** the top 5 ways to earn from farming, crafting and flips, with a getting-started checklist.
+- **Crafting / Learn / Sell raw?:** profit per craft for recipes you know, what unknown recipes would earn and cost to learn (pin the nearest trainer or vendor), and whether to craft or sell your materials.
+- **Mobs, Fishing, Gathering:** gold per hour near your level and skill, switching to your own measured kill rate and loot as you farm.
+- **Flips:** limited-stock vendor items worth more on the auction house.
+- **Mob tooltips:** value per kill and drops with AH and vendor prices on every hostile mob; hold Shift for the full table. `/gf why` explains any mob.
+- **Honest numbers:** sale prices use the lower of today's AH price and its 14-day average; a warning when you'd farm more than the AH can absorb.
+- Farming session box, your own sell-through from auction mail, map pins, Auctionator shopping lists, an options page and an in-game guide.
 
 ## Install
 
