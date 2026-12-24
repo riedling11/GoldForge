@@ -74,11 +74,16 @@ function F.ItemValue(itemID, cut)
   return 0, nil
 end
 
-local function npcFromGUID(guid)
-  if ns.IsSecret(guid) or type(guid) ~= "string" then return nil end
+local function parseNpc(guid)
   local kind, _, _, _, _, id = strsplit("-", guid)
   if kind == "Creature" then return tonumber(id) end
   return nil
+end
+
+local function npcFromGUID(guid)
+  if ns.IsSecret(guid) or type(guid) ~= "string" then return nil end
+  local ok, npc = pcall(parseNpc, guid) -- belt and braces: a hidden GUID can't break us
+  return ok and npc or nil
 end
 
 ------------------------------------------------------------------------

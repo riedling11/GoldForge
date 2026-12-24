@@ -57,8 +57,19 @@ end
 -- addons "secret" unit values (creature type, GUID, level, ...) that can't be
 -- compared or tested. GoldForge treats them as unknown.
 -- ---------------------------------------------------------------------------
-local issecret = issecretvalue or function() return false end
-function ns.IsSecret(v) return v ~= nil and issecret(v) and true or false end
+-- Uses the game's issecretvalue when this client has it; otherwise probes the value
+-- directly: a secret errors when compared or converted to text.
+local function probe(v)
+  if issecretvalue and issecretvalue(v) then return true end
+  if v == nil then return false end
+  local _ = (v == v)
+  local _ = tostring(v)
+  return false
+end
+function ns.IsSecret(v)
+  local ok, secret = pcall(probe, v)
+  return (not ok) or secret
+end
 
 -- First return value of fn(...), or nil if it errors or is secret.
 function ns.Safe(fn, ...)
