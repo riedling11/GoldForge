@@ -185,8 +185,25 @@ local function build()
   end)
   tipBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
   controls[#controls + 1] = tipBtn
+  local panelBtn = button(panel, "", R + 158, y - 126, 140, function(self)
+    ns.SetSetting("targetPanel", not ns.Setting("targetPanel"))
+    self.Sync()
+    ns.Farm.UpdateTargetPanel()
+    refreshWindow()
+  end)
+  panelBtn.Sync = function()
+    panelBtn:SetText(ns.Setting("targetPanel") and "Target panel: On" or "Target panel: Off")
+  end
+  panelBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Target panel", 1, 1, 1)
+    GameTooltip:AddLine("A small box with your target's value per kill and drops, kept on screen through the fight. Click to turn on or off.", nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  panelBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  controls[#controls + 1] = panelBtn
 
-  y = -318
+  y = -350
   header(panel, "Farming session box", R, y)
   check(panel, "Show the session box while looting", R, y - 18, S("sessionShow"), function(v)
     ns.SetSetting("sessionShow", v)

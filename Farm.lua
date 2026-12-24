@@ -607,23 +607,14 @@ local function isCritter(unit)
   return t == "Critter" or t == "Non-combat Pet" or t == "Wild Pet"
 end
 
-function F.AddMobTooltip(tooltip, unit)
-  if not ns.Setting("mobTooltip") then return end
-  if InCombatLockdown and InCombatLockdown() then return end
-  if not (unit and UnitExists and UnitExists(unit)) then return end
-  if UnitIsPlayer(unit) or not UnitCanAttack("player", unit) or isCritter(unit) then return end
-  local npc = npcFromGUID(UnitGUID(unit))
-  if not npc then return end
-  local lv = UnitLevel and UnitLevel(unit)
-  local row = F.MobRow(npc, (lv and lv > 0) and lv or nil)
-  local shift = IsShiftKeyDown and IsShiftKeyDown()
-
-  -- not in the data
-  if not row then
-    tooltip:AddLine("GoldForge: no drop data for this mob yet", GRAY[1], GRAY[2], GRAY[3])
-    tooltip:Show()
-    return
-  end
+-- The GoldForge lines for one mob, shared by the tooltip and the target panel.
+-- full = the whole drop table (Shift on the tooltip, expanded panel).
+-- hint = the last line in the short view ("Shift: all drops" / "Click: all drops").
+-- Each entry: { l = left text, r = right text or nil, c = left colour, rc = right colour, wrap = bool }
+local function mobLines(row, full, hint)
+  local out = {}
+  local function add(l, c, wrap) out[#out + 1] = { l = l, c = c, wrap = wrap } end
+  local function add2(l, r, c, rc) out[#out + 1] = { l = l, r = r, c = c or WHITE, rc = rc or WHITE } end
 
   -- line 1
   local line
@@ -638,72 +629,266 @@ function F.AddMobTooltip(tooltip, unit)
     if row.kphMeasured then line = line .. ("  ·  ~%s/hr at your pace"):format(tipMoney(row.perHour)) end
     if row.coinEst then line = line .. " (coin est)" end
   end
-  tooltip:AddLine(line, GOLD[1], GOLD[2], GOLD[3])
+  add(line, GOLD)
 
-  if not shift then
-    -- line 2: the single most useful drop
+  if not full then
+    -- the single most useful drop
     local best
     for _, p in ipairs(row.parts or {}) do
       if not best or p.ev > best.ev then best = p end
     end
     if best then
-      tooltip:AddLine(("Best: %s %s  ·  %s"):format(pct(best.chance), itemName(best.id), priceText(best.id)),
-        WHITE[1], WHITE[2], WHITE[3])
+      add(("Best: %s %s  ·  %s"):format(pct(best.chance), itemName(best.id), priceText(best.id)), WHITE)
     elseif #row.seen > 0 then
       local id = bestSeen(row.seen)
-      tooltip:AddLine(("Seen: %s  ·  %s"):format(itemName(id), priceText(id)), WHITE[1], WHITE[2], WHITE[3])
+      add(("Seen: %s  ·  %s"):format(itemName(id), priceText(id)), WHITE)
     end
-    tooltip:AddLine("Shift: all drops", 0.5, 0.5, 0.5)
+    if hint then add(hint, { 0.5, 0.5, 0.5 }) end
+    return out
+  end
+
+  local Y = "|cffffd100"
+  local sorted = {}
+  for _, p in ipairs(row.parts or {}) do sorted[#sorted + 1] = p end
+  table.sort(sorted, function(a, b) return a.ev > b.ev end)
+  if #sorted > 0 or #row.seen > 0 then add2("Drop", "AH  ·  vendor", GRAY, GRAY) end
+  for i, p in ipairs(sorted) do
+    if i > MAX_RATED_ROWS then add(("   +%d more"):format(#sorted - MAX_RATED_ROWS), GRAY) break end
+    add2(Y .. pct(p.chance) .. "|r   " .. qualityName(p.id), priceCell(p.id))
+  end
+  if #row.seen > 0 then
+    local seen = {}
+    for _, id in ipairs(row.seen) do seen[#seen + 1] = id end
+    local cut = ns.Setting("ahCut")
+    table.sort(seen, function(a, b) return F.ItemValue(a, cut) > F.ItemValue(b, cut) end)
+    add("Seen, rate unknown (not counted)", GRAY)
+    for i, id in ipairs(seen) do
+      if i > MAX_SEEN_ROWS then add(("   +%d more"):format(#seen - MAX_SEEN_ROWS), GRAY) break end
+      add2(Y .. "  ?|r     " .. qualityName(id), priceCell(id))
+    end
+  end
+  if row.coin then
+    add2("Coin", tipMoney(row.coin) .. " per kill" .. (row.coinEst and " (est)" or ""), GRAY, { 1, 1, 1 })
   else
-    local G1, G2, G3 = GRAY[1], GRAY[2], GRAY[3]
-    local Y = "|cffffd100"
-    local sorted = {}
-    for _, p in ipairs(row.parts or {}) do sorted[#sorted + 1] = p end
-    table.sort(sorted, function(a, b) return a.ev > b.ev end)
-    if #sorted > 0 or #row.seen > 0 then
-      tooltip:AddDoubleLine("Drop", "AH  ·  vendor", G1, G2, G3, G1, G2, G3)
+    add2("Coin", "unknown", GRAY, GRAY)
+  end
+  if row.rare and #row.rare > 0 then
+    local names = {}
+    for i, r in ipairs(row.rare) do
+      if i > 3 then break end
+      names[#names + 1] = ("%s %s"):format(itemName(r[1]), pct(r[2]))
     end
-    for i, p in ipairs(sorted) do
-      if i > MAX_RATED_ROWS then
-        tooltip:AddLine(("   +%d more"):format(#sorted - MAX_RATED_ROWS), G1, G2, G3)
-        break
-      end
-      tooltip:AddDoubleLine(Y .. pct(p.chance) .. "|r   " .. qualityName(p.id), priceCell(p.id))
-    end
-    if #row.seen > 0 then
-      local seen = {}
-      for _, id in ipairs(row.seen) do seen[#seen + 1] = id end
-      local cut = ns.Setting("ahCut")
-      table.sort(seen, function(a, b) return F.ItemValue(a, cut) > F.ItemValue(b, cut) end)
-      tooltip:AddLine("Seen, rate unknown (not counted)", G1, G2, G3)
-      for i, id in ipairs(seen) do
-        if i > MAX_SEEN_ROWS then
-          tooltip:AddLine(("   +%d more"):format(#seen - MAX_SEEN_ROWS), G1, G2, G3)
-          break
-        end
-        tooltip:AddDoubleLine(Y .. "  ?|r     " .. qualityName(id), priceCell(id))
-      end
-    end
-    if row.coin then
-      tooltip:AddDoubleLine("Coin", tipMoney(row.coin) .. " per kill" .. (row.coinEst and " (est)" or ""),
-        G1, G2, G3, 1, 1, 1)
+    add("Rare (not counted): " .. table.concat(names, ", "), GRAY, true)
+  end
+  if row.looted > 0 then add(("You've looted %d."):format(row.looted), GRAY) end
+  return out
+end
+
+-- The mob row for a unit, or nil plus a reason: "off", "combat", "none", "nodata".
+-- allowDead: keep a mob you've just killed (the target panel).
+local function unitRow(unit, allowDead)
+  if not (unit and UnitExists and UnitExists(unit)) then return nil, "none" end
+  if UnitIsPlayer(unit) or isCritter(unit) then return nil, "none" end
+  local dead = UnitIsDead and UnitIsDead(unit)
+  if not UnitCanAttack("player", unit) and not (allowDead and dead) then return nil, "none" end
+  local npc = npcFromGUID(UnitGUID(unit))
+  if not npc then return nil, "none" end
+  local lv = UnitLevel and UnitLevel(unit)
+  local row = F.MobRow(npc, (lv and lv > 0) and lv or nil)
+  if not row then return nil, "nodata" end
+  return row, nil, dead
+end
+
+function F.AddMobTooltip(tooltip, unit)
+  if not ns.Setting("mobTooltip") then return end
+  if InCombatLockdown and InCombatLockdown() then return end
+  local row, why = unitRow(unit, false)
+  if why == "nodata" then
+    tooltip:AddLine("GoldForge: no drop data for this mob yet", GRAY[1], GRAY[2], GRAY[3])
+    tooltip:Show()
+    return
+  end
+  if not row then return end
+  local shift = IsShiftKeyDown and IsShiftKeyDown()
+  for _, e in ipairs(mobLines(row, shift, "Shift: all drops")) do
+    if e.r then
+      tooltip:AddDoubleLine(e.l, e.r, e.c[1], e.c[2], e.c[3], e.rc[1], e.rc[2], e.rc[3])
     else
-      tooltip:AddDoubleLine("Coin", "unknown", G1, G2, G3, G1, G2, G3)
-    end
-    if row.rare and #row.rare > 0 then
-      local names = {}
-      for i, r in ipairs(row.rare) do
-        if i > 3 then break end
-        names[#names + 1] = ("%s %s"):format(itemName(r[1]), pct(r[2]))
-      end
-      tooltip:AddLine("Rare (not counted): " .. table.concat(names, ", "), G1, G2, G3, true)
-    end
-    if row.looted > 0 then
-      tooltip:AddLine(("You've looted %d."):format(row.looted), G1, G2, G3)
+      tooltip:AddLine(e.l, e.c[1], e.c[2], e.c[3], e.wrap)
     end
   end
   tooltip:Show() -- resize to fit the new lines
 end
+
+------------------------------------------------------------------------
+-- Target panel: the same information in a small box that follows your
+-- target, stays up in combat, and after the kill shows "dead, loot it"
+-- until you change or clear your target (then fades after a few seconds).
+-- Click: full drop table. Drag: move. Right-click: reset position.
+-- Setting: targetPanel (button on the Mobs tab, options page, /gf panel).
+------------------------------------------------------------------------
+
+local panel
+local PANEL_W, PAD, LINE_H = 340, 10, 15
+
+local function panelDefaultPoint()
+  panel:ClearAllPoints()
+  if TargetFrame then
+    panel:SetPoint("TOPLEFT", TargetFrame, "BOTTOMLEFT", 16, -6)
+  else
+    panel:SetPoint("TOP", UIParent, "TOP", 0, -220)
+  end
+end
+
+local function panelRestorePoint()
+  local pos = ns.Setting("targetPanelPos")
+  if type(pos) == "table" and pos[1] then
+    panel:ClearAllPoints()
+    panel:SetPoint(pos[1], UIParent, pos[2] or pos[1], pos[3] or 0, pos[4] or 0)
+  else
+    panelDefaultPoint()
+  end
+end
+
+local function createPanel()
+  panel = CreateFrame("Frame", "GoldForgeTargetPanel", UIParent, "BackdropTemplate")
+  panel:SetSize(PANEL_W, 60)
+  panel:SetFrameStrata("MEDIUM")
+  panel:SetClampedToScreen(true)
+  panel:SetMovable(true)
+  panel:EnableMouse(true)
+  panel:RegisterForDrag("LeftButton")
+  panel.dragging = false
+  local bg = panel:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints()
+  bg:SetColorTexture(0.04, 0.04, 0.05, 0.86)
+  -- thin gold frame
+  local function edge(p1, p2, w, h)
+    local t = panel:CreateTexture(nil, "BORDER")
+    t:SetColorTexture(0.85, 0.65, 0.25, 0.75)
+    t:SetPoint(p1) t:SetPoint(p2)
+    if w then t:SetWidth(w) else t:SetHeight(h) end
+  end
+  edge("TOPLEFT", "TOPRIGHT", nil, 1) edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
+  edge("TOPLEFT", "BOTTOMLEFT", 1) edge("TOPRIGHT", "BOTTOMRIGHT", 1)
+
+  panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  panel.title:SetPoint("TOPLEFT", PAD, -PAD)
+  panel.title:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
+  panel.title:SetJustifyH("LEFT")
+  panel.lines = {}
+
+  panel:SetScript("OnDragStart", function(self) self.dragging = true self:StartMoving() end)
+  panel:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local p, _, rp, x, y = self:GetPoint()
+    ns.SetSetting("targetPanelPos", { p, rp, x, y })
+  end)
+  panel:SetScript("OnMouseUp", function(self, button)
+    if self.dragging then self.dragging = false return end
+    if button == "RightButton" then
+      ns.SetSetting("targetPanelPos", nil)
+      panelDefaultPoint()
+    else
+      ns.SetSetting("targetPanelExpanded", not ns.Setting("targetPanelExpanded"))
+      F.UpdateTargetPanel()
+    end
+  end)
+  panel:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+    GameTooltip:SetText("GoldForge target panel")
+    GameTooltip:AddLine("Click: show or hide all drops. Drag: move. Right-click: reset position.", 1, 1, 1, true)
+    GameTooltip:AddLine("Turn it off with the Target panel button on the Mobs tab, or /gf panel off.", 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+  end)
+  panel:SetScript("OnLeave", GameTooltip_Hide)
+  panelRestorePoint()
+  panel:Hide()
+end
+
+local function panelLine(i)
+  local ln = panel.lines[i]
+  if not ln then
+    ln = {}
+    ln.l = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ln.r = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ln.l:SetJustifyH("LEFT") ln.r:SetJustifyH("RIGHT")
+    panel.lines[i] = ln
+  end
+  return ln
+end
+
+local fadeToken = 0
+local function panelFadeOut()
+  if not (panel and panel:IsShown()) then return end
+  fadeToken = fadeToken + 1
+  local token = fadeToken
+  C_Timer.After(4, function()
+    if token ~= fadeToken or not panel then return end
+    if UIFrameFadeOut then
+      UIFrameFadeOut(panel, 0.6, panel:GetAlpha(), 0)
+      C_Timer.After(0.65, function() if token == fadeToken then panel:Hide() panel:SetAlpha(1) end end)
+    else
+      panel:Hide()
+    end
+  end)
+end
+
+function F.UpdateTargetPanel()
+  if not ns.Setting("targetPanel") then
+    if panel then panel:Hide() end
+    return
+  end
+  if not panel then createPanel() end
+  local row, _, dead = unitRow("target", true)
+  if not row then panelFadeOut() return end
+  fadeToken = fadeToken + 1 -- cancel a pending fade
+  if UIFrameFadeRemoveFrame then UIFrameFadeRemoveFrame(panel) end
+  panel:SetAlpha(1)
+
+  local expanded = ns.Setting("targetPanelExpanded")
+  local name = UnitName("target") or row.name
+  panel.title:SetText(name .. (dead and "  |cffff5050dead — loot it|r" or ("  |cff9d9d9dlevel " .. row.levelText .. "|r")))
+  local entries = mobLines(row, expanded, expanded and "Click: fewer details" or "Click: all drops")
+  if expanded then entries[#entries + 1] = { l = "Click: fewer details", c = { 0.5, 0.5, 0.5 } } end
+
+  local y = -PAD - 18
+  local inner = PANEL_W - 2 * PAD
+  for i, e in ipairs(entries) do
+    local ln = panelLine(i)
+    ln.l:ClearAllPoints() ln.r:ClearAllPoints()
+    ln.l:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, y)
+    ln.l:SetText(e.l) ln.l:SetTextColor(e.c[1], e.c[2], e.c[3])
+    if e.r then
+      ln.r:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -PAD, y)
+      ln.r:SetText(e.r) ln.r:SetTextColor(e.rc[1], e.rc[2], e.rc[3])
+      ln.r:Show()
+      ln.l:SetWidth(inner * 0.6)
+      ln.l:SetWordWrap(false)
+    else
+      ln.r:Hide()
+      ln.l:SetWidth(inner)
+      ln.l:SetWordWrap(true)
+    end
+    ln.l:Show()
+    local h = math.max(LINE_H, (ln.l:GetStringHeight() or LINE_H) + 2)
+    y = y - h
+  end
+  for i = #entries + 1, #panel.lines do panel.lines[i].l:Hide() panel.lines[i].r:Hide() end
+  panel:SetHeight(-y + PAD - 2)
+  panel:Show()
+end
+
+function F.ResetTargetPanelPosition()
+  ns.SetSetting("targetPanelPos", nil)
+  if panel then panelDefaultPoint() end
+end
+
+ns.On("PLAYER_TARGET_CHANGED", function() F.UpdateTargetPanel() end)
+ns.On("UNIT_HEALTH", function(unit)
+  if unit == "target" and panel and panel:IsShown() and UnitIsDead("target") then F.UpdateTargetPanel() end
+end)
+ns.On("LOOT_CLOSED", function() if panel and panel:IsShown() then F.UpdateTargetPanel() end end)
 
 -- /gf why: explain what the mob tooltip would show for your target (or mouseover), and why.
 F.tooltipHooked = nil

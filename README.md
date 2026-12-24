@@ -13,6 +13,7 @@ It combines your level, professions, known recipes and bags with auction prices 
 - **Mobs, Fishing, Gathering:** gold per hour near your level and skill, switching to your own measured kill rate and loot as you farm.
 - **Flips:** limited-stock vendor items worth more on the auction house.
 - **Mob tooltips:** value per kill and drops with AH and vendor prices on every hostile mob; hold Shift for the full table. `/gf why` explains any mob.
+- **Target panel:** the same information for your target in a small movable box that stays up through the fight and after the kill.
 - **Honest numbers:** sale prices use the lower of today's AH price and its 14-day average; a warning when you'd farm more than the AH can absorb.
 - Farming session box, your own sell-through from auction mail, map pins, Auctionator shopping lists, an options page and an in-game guide.
 

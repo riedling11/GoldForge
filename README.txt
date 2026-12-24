@@ -1,4 +1,4 @@
-GoldForge 0.7.3 (test build) for WoW: Forever, by Riedling
+GoldForge 0.7.4 (test build) for WoW: Forever, by Riedling
 ==========================================================
 
 GoldForge ranks the ways YOUR character can make gold right now: what to craft, which
@@ -61,6 +61,18 @@ drop, with AH and vendor prices. Hold Shift for a table of every drop.
 - Turn it off with the "Mob tooltips" button on the Mobs tab, the options page, or
   /gf tooltip off.
 - /gf why (with a mob targeted) explains exactly what GoldForge knows about it.
+
+
+Target panel
+------------
+Target a hostile mob and a small box shows the same information: value per kill,
+best drop and prices. It stays up through the fight, and after the kill it says
+"dead, loot it" until you change or clear your target.
+- Click it for the full drop table; click again for the short view.
+- Drag it anywhere. Right-click (or /gf panel reset) puts it back under your target
+  frame.
+- Turn it off with the "Target panel" button on the Mobs tab, the options page, or
+  /gf panel off.
 
 
 Other things

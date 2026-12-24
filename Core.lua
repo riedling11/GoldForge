@@ -2,7 +2,7 @@
 -- Saved data, event dispatch, per-character record, slash commands.
 
 local ADDON, ns = ...
-ns.version = "0.7.3"
+ns.version = "0.7.4"
 ns.author = "Riedling"
 
 local DEFAULTS = {
@@ -27,7 +27,10 @@ local DEFAULTS = {
   flipMinMargin = 0.15,  -- Flips tab: minimum profit as a share of the vendor price
   flipMinProfit = 20,    -- Flips tab: minimum profit per item, copper
   darkmoon = false,
-  mobTooltip = true,     -- add value per kill + best drop to hostile mob tooltips      -- include Darkmoon Faire vendors (they're only there while the Faire is in town)
+  mobTooltip = true,     -- add value per kill + best drop to hostile mob tooltips
+  targetPanel = true,    -- small box with the same info for your target, kept through combat
+  targetPanelExpanded = false, -- target panel shows the full drop table
+  targetPanelPos = nil,  -- { point, relativePoint, x, y } once dragged      -- include Darkmoon Faire vendors (they're only there while the Faire is in town)
   sessionPos = nil,      -- { point, x, y } of the session readout
 }
 
@@ -253,6 +256,18 @@ SlashCmdList.GOLDFORGE = function(msg)
     else ns.SetSetting("mobTooltip", not ns.Setting("mobTooltip")) end
     ns.Print("Mob tooltips " .. (ns.Setting("mobTooltip") and "on." or "off."))
     if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+  elseif cmd == "panel" then
+    if rest == "reset" then
+      ns.Farm.ResetTargetPanelPosition()
+      ns.Print("Target panel moved back under your target frame.")
+    else
+      if rest == "on" then ns.SetSetting("targetPanel", true)
+      elseif rest == "off" then ns.SetSetting("targetPanel", false)
+      else ns.SetSetting("targetPanel", not ns.Setting("targetPanel")) end
+      ns.Print("Target panel " .. (ns.Setting("targetPanel") and "on." or "off."))
+      ns.Farm.UpdateTargetPanel()
+    end
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
   elseif cmd == "why" then
     ns.Farm.ExplainTooltip()
   elseif cmd == "guide" then
@@ -359,6 +374,7 @@ SlashCmdList.GOLDFORGE = function(msg)
     ns.Print("/gf            open or close the window")
     ns.Print("/gf guide      how GoldForge works, tab by tab")
     ns.Print("/gf tooltip [on|off]  mob value on hostile mob tooltips")
+    ns.Print("/gf panel [on|off|reset]  the box that follows your target")
     ns.Print("/gf why        what the mob tooltip knows about your target")
     ns.Print("/gf options    open the settings page (also Esc > Options > AddOns)")
     ns.Print("/gf status     what's been scanned")

@@ -466,7 +466,8 @@ local GUIDE = {
       "An orange ! means you'd farm more of an item per hour than the AH has listed.",
       "Click: map pin. Right-click: hide a mob. 'Here' searches your current zone.",
       "Mousing over a mob in game teaches GoldForge whether it's friendly to you.",
-      "Mob tooltips: hostile mobs show their value per kill when you mouse over them (Shift for all drops)." } },
+      "Mob tooltips: hostile mobs show their value per kill when you mouse over them (Shift for all drops).",
+      "Target panel: the same information for your target, kept on screen through the fight." } },
   fish = { "Zones you can fish, ranked by gold per hour from what's caught there.",
     { "Catches use what ForeverDB players caught in Forever where there's enough data.",
       "Catch % is approximate below the 'no-miss' skill. {casts} casts/hr is the assumed pace." } },
@@ -596,6 +597,7 @@ function UI.Refresh()
   end
   if frame.sessionReset then frame.sessionReset:SetEnabled(ns.Setting("sessionShow") and true or false) end
   if frame.tipToggle then frame.tipToggle.Sync() end
+  if frame.panelToggle then frame.panelToggle.Sync() end
   layoutProfButtons()
   updateGuide()
   local filter = (PROF_TABS[state.tab] and state.prof) or (state.tab == "herbs" and state.gatherProf) or nil
@@ -1232,6 +1234,7 @@ local function helpText()
   item("Click to pin the mob on the map. Right-click to hide one (/gf unhide brings them back).")
   item("Friendly mobs are removed once you've moused over them in game.")
   item("Mouse over a hostile mob anywhere in the world: its tooltip shows what it's worth per kill and its best drop with vendor and AH prices; hold Shift for every drop. The 'Mob tooltips' button on this tab turns that on or off.")
+  item("Target a hostile mob and the target panel shows the same information in a small box that stays up through the fight, and after the kill until you change target. Click it for all drops, drag to move it, right-click to put it back. The 'Target panel' button turns it on or off.")
   item("Some mobs have drops seen in Forever but no drop rates yet: the tooltip says 'drop rates not known yet' and lists them with a ?. Loot one 5 times and GoldForge uses your own loot instead.")
   item("Items are valued at the better of what a merchant pays and what the AH pays after the cut.")
 
@@ -1459,6 +1462,29 @@ local function create()
   tipToggle:SetScript("OnLeave", GameTooltip_Hide)
   tipToggle.Sync()
   frame.tipToggle = tipToggle
+
+  -- on/off button for the target panel (setting targetPanel)
+  local panelToggle = CreateFrame("Button", nil, search, "UIPanelButtonTemplate")
+  panelToggle:SetSize(124, 20)
+  panelToggle:SetPoint("LEFT", tipToggle, "RIGHT", 6, 0)
+  panelToggle.Sync = function()
+    panelToggle:SetText(ns.Setting("targetPanel") and "Target panel: On" or "Target panel: Off")
+  end
+  panelToggle:SetScript("OnClick", function(self)
+    ns.SetSetting("targetPanel", not ns.Setting("targetPanel"))
+    self.Sync()
+    ns.Farm.UpdateTargetPanel()
+  end)
+  panelToggle:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText("Target panel")
+    GameTooltip:AddLine("A small box with your target's value per kill and drops. It stays up in combat and after the kill, until you change target.", 1, 1, 1, true)
+    GameTooltip:AddLine("Click to turn on or off. /gf panel reset moves it back under your target frame.", 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+  end)
+  panelToggle:SetScript("OnLeave", GameTooltip_Hide)
+  panelToggle.Sync()
+  frame.panelToggle = panelToggle
   search:Hide()
 
   -- profession filter row (Craft / Learn / Sell raw)
