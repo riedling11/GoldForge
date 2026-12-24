@@ -60,7 +60,23 @@ local SOURCE_COLOR = { trainer = "ffffff", vendor = "ffffff", AH = "66ccff", dro
 local function howToLearn(row)
   if not row.source then return "|cff808080unknown|r" end
   local key = row.source:match("^%S+")
-  return "|cff" .. (SOURCE_COLOR[key] or "ffffff") .. row.source .. "|r"
+  return "|cff" .. (SOURCE_COLOR[key] or "ffffff") .. row.source .. "|r" .. (row.here and "  |cff40ff40Here|r" or "")
+end
+
+-- Learn rows: is a trainer or vendor for the chosen way of learning in your current zone?
+local function learnHere(d)
+  if not d.source or d.source == "AH" then return false end
+  local zone = GetZoneText and GetZoneText() or ""
+  local function check(list, vendors)
+    for _, v in ipairs(list or {}) do
+      local id = vendors and v[1] or v
+      local n = ns.OverlayNPC and ns.OverlayNPC[id]
+      if n and n[2] == zone and not ns.NpcHidden(id) then return true end
+    end
+    return false
+  end
+  if d.source:find("^vendor") then return check(d.vendors, true) end
+  return check(d.trainers)
 end
 
 local function needSkill(row)
@@ -198,14 +214,15 @@ COLUMNS.herbs = {
 }
 
 COLUMNS.flips = {
-  { key = "name",       label = "Buy from vendor", w = 175, fmt = itemName, left = true },
-  { key = "buy",        label = "Costs",           w = 70,  fmt = function(r) return money(r.buy) end },
-  { key = "sell",       label = "Sells for",       w = 75,  fmt = function(r) return money(r.sell) end },
-  { key = "profit",     label = "Profit each",     w = 80,  scale = true, fmt = function(r, mx) return moneyScaled(r.profit, mx) end },
-  { key = "margin",     label = "Margin",          w = 55,  fmt = function(r) return ("%d%%"):format(math.floor(r.margin * 100 + 0.5)) end },
-  { key = "stockSort",  label = "Stock",           w = 70,  fmt = function(r)
+  { key = "name",       label = "Buy from vendor", w = 160, fmt = itemName, left = true },
+  { key = "buy",        label = "Costs",           w = 62,  fmt = function(r) return money(r.buy) end },
+  { key = "sell",       label = "Sells for",       w = 68,  fmt = function(r) return money(r.sell) end },
+  { key = "profit",     label = "Profit each",     w = 75,  scale = true, fmt = function(r, mx) return moneyScaled(r.profit, mx) end },
+  { key = "margin",     label = "Margin",          w = 50,  fmt = function(r) return ("%d%%"):format(math.floor(r.margin * 100 + 0.5)) end },
+  { key = "stockSort",  label = "Stock",           w = 65,  fmt = function(r)
       return "|cffffff00" .. r.limited .. " limited|r" end },
-  { key = "vendorName", label = "Vendor",          w = 175, fmt = function(r) return r.vendorName or "" end, left = true },
+  { key = "nearSort",   label = "Nearby",          w = 85,  fmt = function(r) return ns.NearbyText(r.here, r.dist, r.otherContinent) end },
+  { key = "vendorName", label = "Vendor",          w = 165, fmt = function(r) return r.vendorName or "" end, left = true },
 }
 
 function UI.SellText(r)
@@ -394,6 +411,7 @@ local function render()
         end
       end
       if d.rank == 1 then row.topBG:Show() else row.topBG:Hide() end
+      if d.here and (state.tab == "flips" or state.tab == "learn") then row.hereBG:Show() else row.hereBG:Hide() end
       row:Show()
     else
       row:Hide()
@@ -452,6 +470,7 @@ local GUIDE = {
     { "Learn cost is the cheapest option: trainer, vendor, or the recipe item on the AH.",
       "'Pays back in' = crafts needed to earn the learn cost back.",
       "Click: map pin to the nearest trainer or vendor (or a mob that drops the recipe).",
+      "Green rows (and 'Here'): you can learn it in the zone you're in.",
       "Shift-click: shopping list for the materials.",
       "Tick 'Only what I can learn now' to hide recipes above your skill or drop-only." } },
   raw = { "Materials in your bags: sell them as they are, or craft them into something worth more?",
@@ -480,6 +499,7 @@ local GUIDE = {
     { "Profit each = conservative AH price after the {cut} cut, minus the vendor price.",
       "Only limited-stock items: reselling what anyone can buy at a vendor isn't listed.",
       "Click: map pin to the nearest vendor. Shift-click: search the AH (window open) or a shopping list.",
+      "Green rows: the vendor is in the zone you're in. 'Nearby' is the distance to it; 'This zone only' hides the rest.",
       "Darkmoon Faire vendors are hidden unless you tick 'Include Darkmoon Faire vendors'.",
       "Check the price age in the tooltip: rescan before buying." } },
 }
@@ -598,6 +618,7 @@ function UI.Refresh()
   if frame.sessionReset then frame.sessionReset:SetEnabled(ns.Setting("sessionShow") and true or false) end
   if frame.tipToggle then frame.tipToggle.Sync() end
   if frame.panelToggle then frame.panelToggle.Sync() end
+  if frame.flipsHereBtn then frame.flipsHereBtn.Sync() end
   layoutProfButtons()
   updateGuide()
   local filter = (PROF_TABS[state.tab] and state.prof) or (state.tab == "herbs" and state.gatherProf) or nil
@@ -605,6 +626,9 @@ function UI.Refresh()
   if not ok then
     ns.Print("couldn't build the list: " .. tostring(data))
     data = {}
+  end
+  if state.tab == "learn" then
+    for _, d in ipairs(data) do d.here = learnHere(d) end
   end
   state.data = data
   sortData()
@@ -1032,6 +1056,9 @@ function selectTab(tab)
   if frame.darkmoonCheck then
     if tab == "flips" then frame.darkmoonCheck:Show() else frame.darkmoonCheck:Hide() end
   end
+  if frame.flipsHereBtn then
+    if tab == "flips" then frame.flipsHereBtn:Show() else frame.flipsHereBtn:Hide() end
+  end
   if frame.verifiedCheck then
     if tab == "mobs" then frame.verifiedCheck:Show() else frame.verifiedCheck:Hide() end
   end
@@ -1218,6 +1245,7 @@ local function helpText()
   para("Recipes you don't know yet, priced the same way, plus the cheapest way to learn each: trainer, "
     .. "recipe vendor, or the recipe item on the AH. 'Pays back in' is how many crafts earn the cost back.")
   item("Click to pin the nearest trainer or vendor, or a mob that drops the recipe. Shift-click for a materials list.")
+  item("Green rows, marked 'Here', can be learned in the zone you're in.")
   item("'Only what I can learn now' hides recipes above your skill and drop-only recipes.")
 
   head("Sell raw?")
@@ -1246,6 +1274,8 @@ local function helpText()
   head("Flips")
   para("Items an NPC vendor sells in limited stock for less than the AH pays. Profit each = AH price after the "
     .. "{cut} cut - vendor price. Click to pin the nearest vendor; shift-click to search the AH. "
+    .. "Green rows are flips whose vendor is in the zone you're in; 'Nearby' shows how far each vendor is, and "
+    .. "'This zone only' hides the rest. "
     .. "Darkmoon Faire vendors only show if you tick 'Include Darkmoon Faire vendors'.")
 
   head("Reading the numbers")
@@ -1353,6 +1383,29 @@ local function create()
   frame.learnableCheck = makeCheck(frame, "Only what I can learn now", "learnableOnly", 450)
   frame.verifiedCheck = makeCheck(frame, "Hide mobs not seen in Forever", "hideUnverified", 0)
   frame.darkmoonCheck = makeCheck(frame, "Include Darkmoon Faire vendors", "darkmoon", 450)
+
+  -- Flips: only vendors in your current zone (setting flipsHereOnly)
+  local hereBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  hereBtn:SetSize(150, 20)
+  hereBtn:SetPoint("TOPLEFT", frame, "TOPLEFT", L.xTop, L.yRow2)
+  hereBtn.Sync = function()
+    hereBtn:SetText(ns.Setting("flipsHereOnly") and "This zone only: On" or "This zone only: Off")
+  end
+  hereBtn:SetScript("OnClick", function(self)
+    ns.SetSetting("flipsHereOnly", not ns.Setting("flipsHereOnly"))
+    self.Sync()
+    UI.Refresh()
+  end)
+  hereBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText("This zone only")
+    GameTooltip:AddLine("Show only flips whose vendor is in the zone you're in. Rows you can do here are highlighted green either way.", 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  hereBtn:SetScript("OnLeave", GameTooltip_Hide)
+  hereBtn.Sync()
+  hereBtn:Hide()
+  frame.flipsHereBtn = hereBtn
   frame.sessionCheck = makeCheck(frame, "Show farming session box", "sessionShow", 400)
 
   -- Reset session: only usable while the session box is switched on
@@ -1530,7 +1583,7 @@ local function create()
       if state.sortKey == col.key then
         state.sortDesc = not state.sortDesc
       else
-        state.sortKey, state.sortDesc = col.key, (col.key ~= "name" and col.key ~= "minSkill")
+        state.sortKey, state.sortDesc = col.key, (col.key ~= "name" and col.key ~= "minSkill" and col.key ~= "nearSort")
       end
       sortData()
       layoutColumns()
@@ -1558,6 +1611,10 @@ local function create()
     row.topBG:SetAllPoints()
     row.topBG:SetColorTexture(1, 0.82, 0, 0.06)
     row.topBG:Hide()
+    row.hereBG = row:CreateTexture(nil, "BACKGROUND") -- Flips / Learn: doable in your current zone
+    row.hereBG:SetAllPoints()
+    row.hereBG:SetColorTexture(0.25, 1, 0.25, 0.09)
+    row.hereBG:Hide()
     row.headerText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     row.headerText:SetPoint("LEFT", row, "LEFT", 24, 0)
     row.headerText:SetPoint("RIGHT", row, "RIGHT", -4, 0)
@@ -1725,3 +1782,11 @@ function UI.UpdateMinimapButton()
 end
 
 ns.On("PLAYER_LOGIN", function() UI.UpdateMinimapButton() end)
+
+-- Flips and Learn mark what's in your current zone: refresh when you change zones.
+local function zoneChanged()
+  if frame and frame:IsShown() and (state.tab == "flips" or state.tab == "learn") then
+    ns.Debounce("zoneRefresh", 0.5, function() UI.Refresh() end)
+  end
+end
+ns.On("ZONE_CHANGED_NEW_AREA", zoneChanged)

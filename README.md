@@ -11,7 +11,7 @@ It combines your level, professions, known recipes and bags with auction prices 
 - **Best now:** the top 5 ways to earn from farming, crafting and flips, with a getting-started checklist.
 - **Crafting / Learn / Sell raw?:** profit per craft for recipes you know, what unknown recipes would earn and cost to learn (pin the nearest trainer or vendor), and whether to craft or sell your materials.
 - **Mobs, Fishing, Gathering:** gold per hour near your level and skill, switching to your own measured kill rate and loot as you farm.
-- **Flips:** limited-stock vendor items worth more on the auction house.
+- **Flips:** limited-stock vendor items worth more on the auction house, with the ones in your current zone highlighted and the distance to each vendor.
 - **Mob tooltips:** value per kill and drops with AH and vendor prices on every hostile mob; hold Shift for the full table. `/gf why` explains any mob.
 - **Target panel:** the same information for your target in a small movable box that stays up through the fight and after the kill.
 - **Honest numbers:** sale prices use the lower of today's AH price and its 14-day average; a warning when you'd farm more than the AH can absorb.

@@ -1,4 +1,4 @@
-GoldForge 0.7.5 (test build) for WoW: Forever, by Riedling
+GoldForge 0.7.6 (test build) for WoW: Forever, by Riedling
 ==========================================================
 
 GoldForge ranks the ways YOUR character can make gold right now: what to craft, which
@@ -40,6 +40,7 @@ Crafting    Recipes you know, ranked by profit per craft (sale price minus mater
             some, "You sell" shows your own sell rate from your auction mail.
 Learn       Recipes you don't know yet, what they cost to learn, where, and how many
             crafts pay that back. Click to pin the nearest trainer or vendor.
+            Green rows marked "Here" can be learned in the zone you're in.
 Sell raw?   Whether a material in your bags is worth more sold as-is than crafted.
 Mobs        Gold per hour from mobs near your level. Search box: type part of a name,
             zone or drop ("elder grey"); "Here" fills in your zone; "All levels" drops
@@ -49,6 +50,8 @@ Gathering   Herbalism and mining zones by gold per hour.
 Flips       Limited-stock vendor items that sell for more on the auction house. Click to
             pin the nearest vendor; shift-click to search the AH. Darkmoon Faire vendors
             are hidden unless you tick "Include Darkmoon Faire vendors".
+            Green rows: the vendor is in the zone you're in. "Nearby" shows how far
+            each vendor is; "This zone only" hides the rest.
 
 
 Mob tooltips

@@ -2,7 +2,7 @@
 -- Saved data, event dispatch, per-character record, slash commands.
 
 local ADDON, ns = ...
-ns.version = "0.7.5"
+ns.version = "0.7.6"
 ns.author = "Riedling"
 
 local DEFAULTS = {
@@ -27,6 +27,7 @@ local DEFAULTS = {
   flipMinMargin = 0.15,  -- Flips tab: minimum profit as a share of the vendor price
   flipMinProfit = 20,    -- Flips tab: minimum profit per item, copper
   darkmoon = false,
+  flipsHereOnly = false, -- Flips: only vendors in your current zone
   mobTooltip = true,     -- add value per kill + best drop to hostile mob tooltips
   targetPanel = true,    -- small box with the same info for your target, kept through combat
   targetPanelExpanded = false, -- target panel shows the full drop table
@@ -193,6 +194,30 @@ function ns.Nearest(cands)
     if not bestD or d < bestD then best, bestD = c, d end
   end
   return best
+end
+
+-- Straight-line distance in yards from you to a map point (x, y in 0..100).
+-- Returns yards; or nil, true when it's on another continent; or nil when unknown
+-- (no position for you, e.g. in an instance, or none for the point).
+function ns.Distance(mapId, x, y)
+  if not (mapId and x and y) then return nil end
+  local pc, px, py = ns.PlayerWorldPos()
+  if not pc then return nil end
+  local cc, cx, cy = worldPos(mapId, x / 100, y / 100)
+  if not cc then return nil end
+  if cc ~= pc then return nil, true end
+  return math.sqrt((cx - px) ^ 2 + (cy - py) ^ 2)
+end
+
+-- "Here" / "~420 yd" / "far" for a list cell. here = the point is in your current zone.
+function ns.NearbyText(here, yards, otherContinent)
+  if here then return "|cff40ff40Here|r" end
+  if yards then
+    local r = yards < 1000 and math.floor(yards / 10 + 0.5) * 10 or math.floor(yards / 50 + 0.5) * 50
+    return ("~%s yd"):format(r >= 1000 and (math.floor(r / 1000) .. "," .. ("%03d"):format(r % 1000)) or r)
+  end
+  if otherContinent then return "|cff9d9d9dother continent|r" end
+  return "|cff9d9d9d?|r"
 end
 
 -- Darkmoon Faire NPCs are skipped unless the "darkmoon" setting is on.
