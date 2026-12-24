@@ -111,6 +111,7 @@ function S.ParseLoot(text)
 end
 
 ns.On("CHAT_MSG_LOOT", function(text)
+  if ns.IsSecret(text) then return end -- the game can hide chat text from addons in instances
   local id, qty = S.ParseLoot(text or "")
   if not id then return end
   local now = time()

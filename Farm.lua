@@ -75,7 +75,7 @@ function F.ItemValue(itemID, cut)
 end
 
 local function npcFromGUID(guid)
-  if type(guid) ~= "string" then return nil end
+  if ns.IsSecret(guid) or type(guid) ~= "string" then return nil end
   local kind, _, _, _, _, id = strsplit("-", guid)
   if kind == "Creature" then return tonumber(id) end
   return nil
@@ -94,8 +94,8 @@ local seenGUIDs, seenCount = {}, 0
 local openWindow -- { money, coinMobs = { {npc, level}, ... } }
 
 local function mobLevel(guid, npc)
-  if UnitGUID("target") == guid then return UnitLevel("target") end
-  if UnitGUID("mouseover") == guid then return UnitLevel("mouseover") end
+  if ns.Safe(UnitGUID, "target") == guid then return ns.Safe(UnitLevel, "target") end
+  if ns.Safe(UnitGUID, "mouseover") == guid then return ns.Safe(UnitLevel, "mouseover") end
   local m = ns.FarmMobs and ns.FarmMobs[npc]
   return m and (m[3] or m[2]) or nil
 end
@@ -195,17 +195,19 @@ ns.On("LOOT_CLOSED", onLootClosed)
 ------------------------------------------------------------------------
 
 local function learnReaction(unit)
-  if not (UnitExists and UnitExists(unit)) or (UnitIsPlayer and UnitIsPlayer(unit)) then return end
-  local npc = npcFromGUID(UnitGUID(unit))
+  if not ns.Safe(UnitExists, unit) or ns.Safe(UnitIsPlayer, unit) ~= false then return end
+  local npc = npcFromGUID(ns.Safe(UnitGUID, unit))
   if not (npc and ns.FarmMobs and ns.FarmMobs[npc]) then return end
+  local attackable = ns.Safe(UnitCanAttack, "player", unit)
+  if attackable == nil then return end -- hidden by the game here: learn nothing
   local faction = myFaction()
   GoldForgeDB.reaction[faction] = GoldForgeDB.reaction[faction] or {}
   local known = GoldForgeDB.reaction[faction]
-  local now = UnitCanAttack("player", unit) and "h" or "f"
+  local now = attackable and "h" or "f"
   if known[npc] ~= now then
     known[npc] = now
     if now == "f" then
-      ns.Debug(("%s is friendly to %s: hidden from Mobs"):format(UnitName(unit) or npc, faction))
+      ns.Debug(("%s is friendly to %s: hidden from Mobs"):format(ns.Safe(UnitName, unit) or npc, faction))
       ns.Debounce("reaction", 1, function() ns.UI.Refresh() end)
     end
   end
@@ -603,7 +605,7 @@ local function bestSeen(seen)
 end
 
 local function isCritter(unit)
-  local t = UnitCreatureType and UnitCreatureType(unit)
+  local t = ns.Safe(UnitCreatureType, unit) -- nil when the game hides it (dungeons)
   return t == "Critter" or t == "Non-combat Pet" or t == "Wild Pet"
 end
 
@@ -687,13 +689,15 @@ end
 -- The mob row for a unit, or nil plus a reason: "off", "combat", "none", "nodata".
 -- allowDead: keep a mob you've just killed (the target panel).
 local function unitRow(unit, allowDead)
-  if not (unit and UnitExists and UnitExists(unit)) then return nil, "none" end
-  if UnitIsPlayer(unit) or isCritter(unit) then return nil, "none" end
-  local dead = UnitIsDead and UnitIsDead(unit)
-  if not UnitCanAttack("player", unit) and not (allowDead and dead) then return nil, "none" end
-  local npc = npcFromGUID(UnitGUID(unit))
+  -- Anything the game hides (secret values in dungeons) counts as unknown: show nothing.
+  if ns.IsSecret(unit) or not (unit and ns.Safe(UnitExists, unit)) then return nil, "none" end
+  if ns.Safe(UnitIsPlayer, unit) ~= false or isCritter(unit) then return nil, "none" end
+  local dead = ns.Safe(UnitIsDead, unit)
+  local attackable = ns.Safe(UnitCanAttack, "player", unit)
+  if not attackable and not (allowDead and dead) then return nil, "none" end
+  local npc = npcFromGUID(ns.Safe(UnitGUID, unit))
   if not npc then return nil, "none" end
-  local lv = UnitLevel and UnitLevel(unit)
+  local lv = ns.Safe(UnitLevel, unit)
   local row = F.MobRow(npc, (lv and lv > 0) and lv or nil)
   if not row then return nil, "nodata" end
   return row, nil, dead
@@ -847,7 +851,7 @@ function F.UpdateTargetPanel()
   panel:SetAlpha(1)
 
   local expanded = ns.Setting("targetPanelExpanded")
-  local name = UnitName("target") or row.name
+  local name = ns.Safe(UnitName, "target") or row.name
   panel.title:SetText(name .. (dead and "  |cffff5050dead — loot it|r" or ("  |cff9d9d9dlevel " .. row.levelText .. "|r")))
   local entries = mobLines(row, expanded, expanded and "Click: fewer details" or "Click: all drops")
   if expanded then entries[#entries + 1] = { l = "Click: fewer details", c = { 0.5, 0.5, 0.5 } } end
@@ -886,24 +890,26 @@ end
 
 ns.On("PLAYER_TARGET_CHANGED", function() F.UpdateTargetPanel() end)
 ns.On("UNIT_HEALTH", function(unit)
-  if unit == "target" and panel and panel:IsShown() and UnitIsDead("target") then F.UpdateTargetPanel() end
+  if unit == "target" and panel and panel:IsShown() and ns.Safe(UnitIsDead, "target") then F.UpdateTargetPanel() end
 end)
 ns.On("LOOT_CLOSED", function() if panel and panel:IsShown() then F.UpdateTargetPanel() end end)
 
 -- /gf why: explain what the mob tooltip would show for your target (or mouseover), and why.
 F.tooltipHooked = nil
 function F.ExplainTooltip()
-  local unit = UnitExists("target") and "target" or (UnitExists("mouseover") and "mouseover") or nil
+  local unit = ns.Safe(UnitExists, "target") and "target" or (ns.Safe(UnitExists, "mouseover") and "mouseover") or nil
   local say = ns.Print
   say("Mob tooltips: " .. (ns.Setting("mobTooltip") and "on" or "OFF (/gf tooltip on)")
     .. ", hook: " .. (F.tooltipHooked or "NOT installed"))
   if not unit then say("Target a mob first.") return end
-  local name = UnitName(unit) or "?"
-  if UnitIsPlayer(unit) then say(name .. " is a player.") return end
-  if not UnitCanAttack("player", unit) then say(name .. " isn't hostile to you, so no tooltip line.") return end
-  local npc = npcFromGUID(UnitGUID(unit))
+  local name = ns.Safe(UnitName, unit) or "?"
+  local guid = ns.Safe(UnitGUID, unit)
+  if not guid then say("The game hides this unit's details from addons here (dungeons do this), so GoldForge can't identify it.") return end
+  if ns.Safe(UnitIsPlayer, unit) then say(name .. " is a player.") return end
+  if not ns.Safe(UnitCanAttack, "player", unit) then say(name .. " isn't hostile to you, so no tooltip line.") return end
+  local npc = npcFromGUID(guid)
   if not npc then say("Couldn't read an NPC id for " .. name .. ".") return end
-  local lv = UnitLevel(unit)
+  local lv = ns.Safe(UnitLevel, unit)
   local row = F.MobRow(npc, (lv and lv > 0) and lv or nil)
   if not row then
     say(("%s (npc %d) isn't in GoldForge's mob data: ForeverDB has no drops recorded for it yet, or it's elite, rare or in a dungeon."):format(name, npc))
@@ -947,6 +953,7 @@ ns.On("PLAYER_LOGIN", hookUnitTooltip)
 ns.On("MODIFIER_STATE_CHANGED", function(key)
   if not (key == "LSHIFT" or key == "RSHIFT") then return end
   if not (GameTooltip and GameTooltip:IsShown() and ns.Setting("mobTooltip")) then return end
-  local _, unit = GameTooltip:GetUnit()
-  if unit == "mouseover" and UnitExists("mouseover") then GameTooltip:SetUnit("mouseover") end
+  local ok, _, unit = pcall(GameTooltip.GetUnit, GameTooltip)
+  if not ok or ns.IsSecret(unit) then return end
+  if unit == "mouseover" and ns.Safe(UnitExists, "mouseover") then GameTooltip:SetUnit("mouseover") end
 end)

@@ -117,7 +117,7 @@ local function readTrainer()
   local n = GetNumTrainerServices and GetNumTrainerServices() or 0
   ns.Debug("trainer lists " .. tostring(n) .. " services")
   if n == 0 then return end
-  local npc = UnitName("npc")
+  local npc = ns.Safe(UnitName, "npc")
   local zone = GetZoneText()
   local saved = 0
   for i = 1, n do

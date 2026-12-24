@@ -2,7 +2,7 @@
 -- Saved data, event dispatch, per-character record, slash commands.
 
 local ADDON, ns = ...
-ns.version = "0.7.4"
+ns.version = "0.7.5"
 ns.author = "Riedling"
 
 local DEFAULTS = {
@@ -52,6 +52,31 @@ end
 -- events: one frame, many handlers, each handler isolated by pcall
 ------------------------------------------------------------------------
 
+-- ---------------------------------------------------------------------------
+-- Secret values: in dungeons (and some combat situations) the game hands
+-- addons "secret" unit values (creature type, GUID, level, ...) that can't be
+-- compared or tested. GoldForge treats them as unknown.
+-- ---------------------------------------------------------------------------
+local issecret = issecretvalue or function() return false end
+function ns.IsSecret(v) return v ~= nil and issecret(v) and true or false end
+
+-- First return value of fn(...), or nil if it errors or is secret.
+function ns.Safe(fn, ...)
+  if not fn then return nil end
+  local ok, v = pcall(fn, ...)
+  if not ok or ns.IsSecret(v) then return nil end
+  return v
+end
+
+-- Print each distinct error once per session, so a repeating one can't flood chat.
+local shownErrors = {}
+local function reportError(where, err)
+  local msg = "error in " .. where .. ": " .. tostring(err)
+  if shownErrors[msg] then return end
+  shownErrors[msg] = true
+  ns.Print(msg)
+end
+
 local eventFrame = CreateFrame("Frame")
 local handlers = {}
 
@@ -72,7 +97,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
   if not list then return end
   for _, fn in ipairs(list) do
     local ok, err = pcall(fn, ...)
-    if not ok then ns.Print("error in " .. event .. ": " .. tostring(err)) end
+    if not ok then reportError(event, err) end
   end
 end)
 
@@ -84,7 +109,7 @@ function ns.Debounce(key, delay, fn)
   C_Timer.After(delay, function()
     if pendingTimers[key] ~= ticket then return end
     local ok, err = pcall(fn)
-    if not ok then ns.Print("error in " .. key .. ": " .. tostring(err)) end
+    if not ok then reportError(key, err) end
   end)
 end
 
