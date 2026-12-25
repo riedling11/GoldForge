@@ -1,4 +1,4 @@
-GoldForge 0.7.6 (test build) for WoW: Forever, by Riedling
+GoldForge 0.7.7 (test build) for WoW: Forever, by Riedling
 ==========================================================
 
 GoldForge ranks the ways YOUR character can make gold right now: what to craft, which
