@@ -302,8 +302,14 @@ local function statusLine()
   end
   parts[#parts + 1] = ("AH cut %g%%"):format(ns.Setting("ahCut") * 100)
   if state.tab == "best" then
-    local build = (ns.FarmMeta and ns.FarmMeta.build) or (ns.OverlayMeta and ns.OverlayMeta.build)
-    if build then table.insert(parts, 1, "|cff808080data from game build " .. build .. "|r") end
+    local build = ns.DataBuild()
+    if build then
+      if ns.DataIsStale() then
+        table.insert(parts, 1, "|cffff9020data from game build " .. build .. " (game is on " .. ns.GameBuild() .. "; check for an update)|r")
+      else
+        table.insert(parts, 1, "|cff808080data from game build " .. build .. "|r")
+      end
+    end
   end
   if state.tab == "learn" and ns.OverlayMeta then
     parts[#parts + 1] = "Learn data: ForeverDB.net (" .. (ns.OverlayMeta.build or "?") .. ")"

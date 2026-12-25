@@ -1,0 +1,58 @@
+GoldForge changelog
+===================
+
+1.0.0  (first public release)
+-----
+- GoldForge warns once, in chat and on Best now, when its game data is from an
+  older game build than the one you're playing.
+- Includes everything from the 0.7 test builds below.
+- Game data for build 1.60.1.71619.
+
+0.7.7
+-----
+- Game data refreshed for build 1.60.1.71619: more trainers, vendors and vendor items.
+
+0.7.6
+-----
+- Flips: rows whose vendor is in your zone are highlighted, a Nearby column shows
+  the distance to each vendor, and a "This zone only" button.
+- Learn: recipes you can learn in your current zone are highlighted and marked Here.
+
+0.7.5
+-----
+- Fixed Lua errors in dungeons ("secret value"): GoldForge stays quiet where the
+  game hides mob details from addons.
+- Each distinct error prints only once per session.
+
+0.7.4
+-----
+- Target panel: your target's value per kill and drops in a small movable box that
+  stays up through the fight and after the kill.
+
+0.7.3
+-----
+- Every hostile mob's tooltip shows a GoldForge line, with AH and vendor prices for
+  its drops; hold Shift for a full drop table.
+- Mobs with drops but no known rates, and mobs with no known spawn location, are now
+  included (2,695 mobs).
+- Your own loot gives a mob without drop rates a value after 5 kills.
+- Items are valued at the better of vendor price and AH price after the cut.
+- /gf why explains what GoldForge knows about your target.
+
+0.7.2
+-----
+- Mob tooltips: value per kill and best drop on hostile mobs.
+- Checkboxes on each tab no longer overlap.
+
+0.7.1
+-----
+- Built-in guide (Guide button, /gf guide), opened automatically the first time.
+- About section on the options page.
+
+0.7.0
+-----
+- Options page in the game's settings (/gf options).
+- Conservative sale prices everywhere: the lower of today's AH price and its 14-day
+  average.
+- Map pins go to the nearest trainer or vendor.
+- Darkmoon Faire vendors toggle on Flips.

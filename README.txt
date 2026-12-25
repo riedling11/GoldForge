@@ -1,4 +1,4 @@
-GoldForge 0.7.7 (test build) for WoW: Forever, by Riedling
+GoldForge 1.0.0 for WoW: Forever, by Riedling
 ==========================================================
 
 GoldForge ranks the ways YOUR character can make gold right now: what to craft, which
@@ -104,8 +104,17 @@ How to read the numbers
   the cut.
 
 
-Testing: what I'd like to hear
-------------------------------
+After a game patch
+------------------
+GoldForge's recipe, drop and vendor data is made for one game build. If the game
+has been patched since, GoldForge says so once in chat and on Best now ("data from
+game build ..."). Everything keeps working; some numbers may be out of date until a
+GoldForge update arrives.
+
+
+Found a problem?
+----------------
+Report it at https://github.com/riedling11/GoldForge/issues
 - Anything that looks wrong: a price, a mob that's friendly to you, a pin in the
   wrong place, a recipe you can't actually learn.
 - Lua errors. Turn them on with:  /console scriptErrors 1

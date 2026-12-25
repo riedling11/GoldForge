@@ -2,7 +2,7 @@
 -- Saved data, event dispatch, per-character record, slash commands.
 
 local ADDON, ns = ...
-ns.version = "0.7.7"
+ns.version = "1.0.0"
 ns.author = "Riedling"
 
 local DEFAULTS = {
@@ -218,6 +218,27 @@ function ns.NearbyText(here, yards, otherContinent)
   end
   if otherContinent then return "|cff9d9d9dother continent|r" end
   return "|cff9d9d9d?|r"
+end
+
+-- ---------------------------------------------------------------------------
+-- Stale data: the generated files record the game build ForeverDB reported.
+-- After a game patch they may be out of date until GoldForge is updated.
+-- ---------------------------------------------------------------------------
+function ns.GameBuild()
+  if not GetBuildInfo then return nil end
+  local version, build = GetBuildInfo()
+  if not version then return nil end
+  return build and (version .. "." .. build) or version
+end
+
+function ns.DataBuild()
+  return (ns.FarmMeta and ns.FarmMeta.build) or (ns.OverlayMeta and ns.OverlayMeta.build)
+end
+
+-- true when the data was built for a different game build than the one running
+function ns.DataIsStale()
+  local game, data = ns.GameBuild(), ns.DataBuild()
+  return game ~= nil and data ~= nil and game ~= data
 end
 
 -- Darkmoon Faire NPCs are skipped unless the "darkmoon" setting is on.
@@ -452,3 +473,13 @@ SlashCmdList.GOLDFORGE = function(msg)
     ns.Print("/gf debug      toggle debug messages")
   end
 end
+
+-- Once per game build: say in chat when GoldForge's data is from another build.
+ns.On("PLAYER_LOGIN", function()
+  if not ns.DataIsStale() then return end
+  local game = ns.GameBuild()
+  if GoldForgeDB.staleWarned == game then return end
+  GoldForgeDB.staleWarned = game
+  ns.Print(("game data is from build %s, but the game is now on %s. Recipes, drops and vendors may be out of date until GoldForge updates: check CurseForge or GitHub for a newer version.")
+    :format(ns.DataBuild(), game))
+end)
