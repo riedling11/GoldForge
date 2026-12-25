@@ -4,7 +4,7 @@ A World of Warcraft: Forever addon that ranks the ways **your** character can ma
 
 It combines your level, professions, known recipes and bags with auction prices from [Auctionator](https://www.curseforge.com/wow/addons/auctionator) and a game-data set from [ForeverDB.net](https://foreverdb.net).
 
-**Status:** 1.0.1. [Download the latest release](../../releases). CurseForge listing coming soon. See [CHANGELOG.txt](CHANGELOG.txt) for what's new.
+**Status:** 1.1. [Download the latest release](../../releases). CurseForge listing coming soon. See [CHANGELOG.txt](CHANGELOG.txt) for what's new.
 
 ## What it does
 

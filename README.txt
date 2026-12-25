@@ -1,4 +1,4 @@
-GoldForge 1.0.1 for WoW: Forever, by Riedling
+GoldForge 1.1 for WoW: Forever, by Riedling
 ==========================================================
 
 GoldForge ranks the ways YOUR character can make gold right now: what to craft, which

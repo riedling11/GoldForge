@@ -1,8 +1,8 @@
 GoldForge changelog
 ===================
 
-1.0.1
------
+1.1
+---
 - All help, tooltips, the guide and the readme now use /goldforge. /gf still works
   as a short form unless another addon (for example Gold Forever) also uses /gf.
 
