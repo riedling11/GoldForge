@@ -3,7 +3,7 @@
 --
 --   profit each = sale price x (1 - AH cut) - vendor price
 --   sale price = the lower of today's AH price and its 14-day average
---   shown when profit >= 20c and margin >= 15% (/gf flips to change)
+--   shown when profit >= 20c and margin >= 15% (/goldforge flips to change)
 --   vendors: your faction (or neutral) only; the closest one is picked (ns.Nearest).
 --   Darkmoon Faire vendors are skipped unless "Include Darkmoon Faire vendors" is on.
 --   row.here = the vendor is in your current zone (highlighted); row.dist = yards to

@@ -1,7 +1,7 @@
 -- GoldForge: Farm
 -- Loot logger (your own kills) + rankings for the Mobs, Fishing and Gathering tabs.
 --
--- Theoretical rates (editable with /gf rate):
+-- Theoretical rates (editable with /goldforge rate):
 --   mobs    60 kills/hour         fishing 200 casts/hour
 --   herbs   40 nodes/hour x 1.5 herbs per node
 -- Your own measured numbers replace the theory once there's enough of them:
@@ -547,7 +547,7 @@ end
 -- Mob tooltip: what a hostile mob is worth, added to the game tooltip.
 -- Two lines by default; hold Shift for every drop and where the coin figure
 -- comes from. Silent for friendly units, players, unknown mobs and in combat.
--- Setting: mobTooltip (button on the Mobs tab, options page, /gf tooltip).
+-- Setting: mobTooltip (button on the Mobs tab, options page, /goldforge tooltip).
 ------------------------------------------------------------------------
 
 local function tipMoney(c)
@@ -734,7 +734,7 @@ end
 -- target, stays up in combat, and after the kill shows "dead, loot it"
 -- until you change or clear your target (then fades after a few seconds).
 -- Click: full drop table. Drag: move. Right-click: reset position.
--- Setting: targetPanel (button on the Mobs tab, options page, /gf panel).
+-- Setting: targetPanel (button on the Mobs tab, options page, /goldforge panel).
 ------------------------------------------------------------------------
 
 local panel
@@ -807,7 +807,7 @@ local function createPanel()
     GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
     GameTooltip:SetText("GoldForge target panel")
     GameTooltip:AddLine("Click: show or hide all drops. Drag: move. Right-click: reset position.", 1, 1, 1, true)
-    GameTooltip:AddLine("Turn it off with the Target panel button on the Mobs tab, or /gf panel off.", 0.6, 0.6, 0.6, true)
+    GameTooltip:AddLine("Turn it off with the Target panel button on the Mobs tab, or /goldforge panel off.", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
   end)
   panel:SetScript("OnLeave", GameTooltip_Hide)
@@ -899,12 +899,12 @@ ns.On("UNIT_HEALTH", function(unit)
 end)
 ns.On("LOOT_CLOSED", function() if panel and panel:IsShown() then F.UpdateTargetPanel() end end)
 
--- /gf why: explain what the mob tooltip would show for your target (or mouseover), and why.
+-- /goldforge why: explain what the mob tooltip would show for your target (or mouseover), and why.
 F.tooltipHooked = nil
 function F.ExplainTooltip()
   local unit = ns.Safe(UnitExists, "target") and "target" or (ns.Safe(UnitExists, "mouseover") and "mouseover") or nil
   local say = ns.Print
-  say("Mob tooltips: " .. (ns.Setting("mobTooltip") and "on" or "OFF (/gf tooltip on)")
+  say("Mob tooltips: " .. (ns.Setting("mobTooltip") and "on" or "OFF (/goldforge tooltip on)")
     .. ", hook: " .. (F.tooltipHooked or "NOT installed"))
   if not unit then say("Target a mob first.") return end
   local name = ns.Safe(UnitName, unit) or "?"

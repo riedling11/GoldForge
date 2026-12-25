@@ -2,7 +2,7 @@
 -- Saved data, event dispatch, per-character record, slash commands.
 
 local ADDON, ns = ...
-ns.version = "1.0.0"
+ns.version = "1.0.1"
 ns.author = "Riedling"
 
 local DEFAULTS = {
@@ -325,8 +325,8 @@ local function status()
   if not any then ns.Print("  No professions scanned yet: open a profession window once.") end
 end
 
-SLASH_GOLDFORGE1 = "/gf"
-SLASH_GOLDFORGE2 = "/goldforge"
+SLASH_GOLDFORGE1 = "/goldforge"
+SLASH_GOLDFORGE2 = "/gf"
 SlashCmdList.GOLDFORGE = function(msg)
   msg = trim((msg or ""):lower())
   local cmd, rest = msg:match("^(%S*)%s*(.*)$")
@@ -366,7 +366,7 @@ SlashCmdList.GOLDFORGE = function(msg)
       ns.Print("AH cut set to " .. pct .. "%")
       ns.UI.Refresh()
     else
-      ns.Print("usage: /gf cut 5   (percent the auction house keeps)")
+      ns.Print("usage: /goldforge cut 5   (percent the auction house keeps)")
     end
   elseif cmd == "opacity" then
     local pct = tonumber(rest)
@@ -375,7 +375,7 @@ SlashCmdList.GOLDFORGE = function(msg)
       ns.UI.ApplyOpacity()
       ns.Print("window opacity " .. pct .. "%")
     else
-      ns.Print("usage: /gf opacity 92   (20-100)")
+      ns.Print("usage: /goldforge opacity 92   (20-100)")
     end
   elseif cmd == "rate" then
     local what, val, val2 = rest:match("^(%S*)%s*(%S*)%s*(%S*)")
@@ -394,20 +394,20 @@ SlashCmdList.GOLDFORGE = function(msg)
       ns.Print(("Rates: kills %g/hr, casts %g/hr, nodes %g/hr, yield %g herbs/node, mob range -%d/+%d"):format(
         ns.Setting("killsPerHour"), ns.Setting("castsPerHour"), ns.Setting("nodesPerHour"),
         ns.Setting("herbsPerNode"), ns.Setting("mobLevelBelow"), ns.Setting("mobLevelAbove")))
-      ns.Print("usage: /gf rate kills 80 | casts 200 | nodes 40 | yield 1.5 | range 6 1")
+      ns.Print("usage: /goldforge rate kills 80 | casts 200 | nodes 40 | yield 1.5 | range 6 1")
     end
   elseif cmd == "tips" then
     if rest == "off" or rest == "on" then
       ns.SetSetting("tipsShow", rest == "on")
       ns.UI.Refresh()
     end
-    ns.Print("tips " .. (ns.Setting("tipsShow") and "on" or "off") .. "   (/gf tips on | off)")
+    ns.Print("tips " .. (ns.Setting("tipsShow") and "on" or "off") .. "   (/goldforge tips on | off)")
   elseif cmd == "style" then
     if rest == "plain" or rest == "native" then
       ns.SetSetting("frameStyle", rest)
       ns.Print("window style set to " .. rest .. ". Type /reload to apply.")
     else
-      ns.Print("usage: /gf style native | plain   (current: " .. ns.Setting("frameStyle") .. ")")
+      ns.Print("usage: /goldforge style native | plain   (current: " .. ns.Setting("frameStyle") .. ")")
     end
   elseif cmd == "flips" then
     local m, p = rest:match("^(%S*)%s*(%S*)")
@@ -416,13 +416,13 @@ SlashCmdList.GOLDFORGE = function(msg)
       if tonumber(p) then ns.SetSetting("flipMinProfit", tonumber(p)) end
       ns.UI.Refresh()
     end
-    ns.Print(("Flips: margin >= %g%%, profit >= %dc each. usage: /gf flips <margin%%> [min copper]"):format(
+    ns.Print(("Flips: margin >= %g%%, profit >= %dc each. usage: /goldforge flips <margin%%> [min copper]"):format(
       ns.Setting("flipMinMargin") * 100, ns.Setting("flipMinProfit")))
   elseif cmd == "session" then
     if rest == "off" then
       ns.SetSetting("sessionShow", false)
       if GoldForgeFrame and GoldForgeFrame.syncSessionReset then GoldForgeFrame.syncSessionReset() end
-      ns.Print("session readout hidden (still tracking). /gf session on shows it.")
+      ns.Print("session readout hidden (still tracking). /goldforge session on shows it.")
     elseif rest == "on" then
       ns.SetSetting("sessionShow", true)
       if GoldForgeFrame and GoldForgeFrame.syncSessionReset then GoldForgeFrame.syncSessionReset() end
@@ -431,7 +431,7 @@ SlashCmdList.GOLDFORGE = function(msg)
       ns.Session.Reset()
       ns.Print("Session ended. The next loot starts a new one.")
     else
-      ns.Print("usage: /gf session on | off | reset")
+      ns.Print("usage: /goldforge session on | off | reset")
     end
     ns.Session.Update()
   elseif cmd == "unhide" then
@@ -453,24 +453,25 @@ SlashCmdList.GOLDFORGE = function(msg)
     GoldForgeDB.debug = not GoldForgeDB.debug
     ns.Print("debug " .. (GoldForgeDB.debug and "on" or "off"))
   else
-    ns.Print("/gf            open or close the window")
-    ns.Print("/gf guide      how GoldForge works, tab by tab")
-    ns.Print("/gf tooltip [on|off]  mob value on hostile mob tooltips")
-    ns.Print("/gf panel [on|off|reset]  the box that follows your target")
-    ns.Print("/gf why        what the mob tooltip knows about your target")
-    ns.Print("/gf options    open the settings page (also Esc > Options > AddOns)")
-    ns.Print("/gf status     what's been scanned")
-    ns.Print("/gf cut <pct>  set the auction house cut (default 5)")
-    ns.Print("/gf tips       on | off the how-to line at the top of each tab")
-    ns.Print("/gf style      native | plain window look (then /reload)")
-    ns.Print("/gf opacity <pct>  window background opacity, plain style (default 92)")
-    ns.Print("/gf rate       show or set farming rates (kills, casts, nodes, yield, range)")
-    ns.Print("/gf session    on | off | reset the live farming readout")
-    ns.Print("/gf flips      Flips tab thresholds: /gf flips 15 20 (margin %, min copper)")
-    ns.Print("/gf unhide     show mobs you hid with right-click")
-    ns.Print("/gf minimap    show or hide the minimap button")
-    ns.Print("/gf reset      forget this character's scanned recipes")
-    ns.Print("/gf debug      toggle debug messages")
+    ns.Print("/goldforge  open or close the window")
+    ns.Print("/goldforge guide  how GoldForge works, tab by tab")
+    ns.Print("/goldforge tooltip [on|off]  mob value on hostile mob tooltips")
+    ns.Print("/goldforge panel [on|off|reset]  the box that follows your target")
+    ns.Print("/goldforge why  what the mob tooltip knows about your target")
+    ns.Print("/goldforge options  open the settings page (also Esc > Options > AddOns)")
+    ns.Print("/goldforge status  what's been scanned")
+    ns.Print("/goldforge cut <pct>  set the auction house cut (default 5)")
+    ns.Print("/goldforge tips  on | off the how-to line at the top of each tab")
+    ns.Print("/goldforge style  native | plain window look (then /reload)")
+    ns.Print("/goldforge opacity <pct>  window background opacity, plain style (default 92)")
+    ns.Print("/goldforge rate  show or set farming rates (kills, casts, nodes, yield, range)")
+    ns.Print("/goldforge session  on | off | reset the live farming readout")
+    ns.Print("/goldforge flips  Flips tab thresholds: /goldforge flips 15 20 (margin %, min copper)")
+    ns.Print("/goldforge unhide  show mobs you hid with right-click")
+    ns.Print("/goldforge minimap  show or hide the minimap button")
+    ns.Print("/goldforge reset  forget this character's scanned recipes")
+    ns.Print("/goldforge debug  toggle debug messages")
+    ns.Print("/gf works as a short form, unless another addon also uses /gf.")
   end
 end
 

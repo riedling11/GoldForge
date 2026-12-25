@@ -1,6 +1,11 @@
 GoldForge changelog
 ===================
 
+1.0.1
+-----
+- All help, tooltips, the guide and the readme now use /goldforge. /gf still works
+  as a short form unless another addon (for example Gold Forever) also uses /gf.
+
 1.0.0  (first public release)
 -----
 - GoldForge warns once, in chat and on Best now, when its game data is from an
@@ -37,7 +42,7 @@ GoldForge changelog
   included (2,695 mobs).
 - Your own loot gives a mob without drop rates a value after 5 kills.
 - Items are valued at the better of vendor price and AH price after the cut.
-- /gf why explains what GoldForge knows about your target.
+- /goldforge why explains what GoldForge knows about your target.
 
 0.7.2
 -----
@@ -46,12 +51,12 @@ GoldForge changelog
 
 0.7.1
 -----
-- Built-in guide (Guide button, /gf guide), opened automatically the first time.
+- Built-in guide (Guide button, /goldforge guide), opened automatically the first time.
 - About section on the options page.
 
 0.7.0
 -----
-- Options page in the game's settings (/gf options).
+- Options page in the game's settings (/goldforge options).
 - Conservative sale prices everywhere: the lower of today's AH price and its 14-day
   average.
 - Map pins go to the nearest trainer or vendor.

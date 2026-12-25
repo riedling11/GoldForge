@@ -4,7 +4,7 @@ A World of Warcraft: Forever addon that ranks the ways **your** character can ma
 
 It combines your level, professions, known recipes and bags with auction prices from [Auctionator](https://www.curseforge.com/wow/addons/auctionator) and a game-data set from [ForeverDB.net](https://foreverdb.net).
 
-**Status:** 1.0.0. [Download the latest release](../../releases). CurseForge listing coming soon. See [CHANGELOG.txt](CHANGELOG.txt) for what's new.
+**Status:** 1.0.1. [Download the latest release](../../releases). CurseForge listing coming soon. See [CHANGELOG.txt](CHANGELOG.txt) for what's new.
 
 ## What it does
 
@@ -12,7 +12,7 @@ It combines your level, professions, known recipes and bags with auction prices 
 - **Crafting / Learn / Sell raw?:** profit per craft for recipes you know, what unknown recipes would earn and cost to learn (pin the nearest trainer or vendor), and whether to craft or sell your materials.
 - **Mobs, Fishing, Gathering:** gold per hour near your level and skill, switching to your own measured kill rate and loot as you farm.
 - **Flips:** limited-stock vendor items worth more on the auction house, with the ones in your current zone highlighted and the distance to each vendor.
-- **Mob tooltips:** value per kill and drops with AH and vendor prices on every hostile mob; hold Shift for the full table. `/gf why` explains any mob.
+- **Mob tooltips:** value per kill and drops with AH and vendor prices on every hostile mob; hold Shift for the full table. `/goldforge why` explains any mob.
 - **Target panel:** the same information for your target in a small movable box that stays up through the fight and after the kill.
 - **Honest numbers:** sale prices use the lower of today's AH price and its 14-day average; a warning when you'd farm more than the AH can absorb.
 - Farming session box, your own sell-through from auction mail, map pins, Auctionator shopping lists, an options page and an in-game guide.
@@ -22,7 +22,7 @@ It combines your level, professions, known recipes and bags with auction prices 
 1. Download the latest zip from [Releases](../../releases) (or this repository as a zip).
 2. Put the addon so the path is `World of Warcraft\_forever_\Interface\AddOns\GoldForge\GoldForge.toc`.
 3. Install Auctionator and run a full auction house scan.
-4. In game: `/gf`. The **Guide** button explains every tab.
+4. In game: `/goldforge` (or `/gf` if no other addon uses it). The **Guide** button explains every tab.
 
 See [README.txt](README.txt) for the full player guide and how to report problems.
 

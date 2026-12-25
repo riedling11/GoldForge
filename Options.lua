@@ -1,5 +1,5 @@
 -- GoldForge: Options
--- A settings page in the game's options (Esc > Options > AddOns > GoldForge, or /gf options).
+-- A settings page in the game's options (Esc > Options > AddOns > GoldForge, or /goldforge options).
 -- Every setting here is the same GoldForgeDB.settings value the slash commands change;
 -- the window's checkboxes re-read them on every refresh, so both stay in step.
 
@@ -240,7 +240,7 @@ local function build()
     .. "Recipe, trainer, vendor, mob, fishing and gathering data from ForeverDB.net (https://foreverdb.net), GPL v3.0. "
     .. "Prices from Auctionator.\n"
     .. "Found a problem? Turn on Lua errors with /console scriptErrors 1, then send a screenshot, your level "
-    .. "and professions, and the output of /gf status.")
+    .. "and professions, and the output of /goldforge status.")
 
   panel:SetScript("OnShow", function()
     for _, c in ipairs(controls) do c.Sync() end
@@ -268,7 +268,7 @@ function O.Open()
     InterfaceOptionsFrame_OpenToCategory(panel)
     InterfaceOptionsFrame_OpenToCategory(panel) -- first call sometimes only opens the frame
   else
-    ns.Print("This client has no options window; use /gf help.")
+    ns.Print("This client has no options window; use /goldforge help.")
   end
 end
 

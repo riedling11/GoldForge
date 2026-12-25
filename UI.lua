@@ -289,7 +289,7 @@ local function statusLine()
     local rate = { mobs = ("%g kills/hr"):format(ns.Setting("killsPerHour")),
                    fish = ("%g casts/hr"):format(ns.Setting("castsPerHour")),
                    herbs = ("%g nodes/hr x %g"):format(ns.Setting("nodesPerHour"), ns.Setting("herbsPerNode")) }
-    parts = { "Theory: " .. rate[state.tab] .. " (/gf rate)", "rare drops (<2%) left out" }
+    parts = { "Theory: " .. rate[state.tab] .. " (/goldforge rate)", "rare drops (<2%) left out" }
     if state.tab == "mobs" and ns.Setting("mobAllLevels") then parts[#parts + 1] = "all levels" end
     if state.tab == "mobs" and ns.Farm.searchFellBack then
       parts[#parts + 1] = "|cffffff00no matches at your level: showing all levels|r"
@@ -297,7 +297,7 @@ local function statusLine()
     if ns.FarmMeta then parts[#parts + 1] = "Farm data: ForeverDB.net (" .. (ns.FarmMeta.build or "?") .. ")" end
   end
   if state.tab == "flips" then
-    parts = { ("Margin >= %g%%, profit >= %dc (/gf flips)"):format(ns.Setting("flipMinMargin") * 100, ns.Setting("flipMinProfit")) }
+    parts = { ("Margin >= %g%%, profit >= %dc (/goldforge flips)"):format(ns.Setting("flipMinMargin") * 100, ns.Setting("flipMinProfit")) }
     if ns.VendorMeta then parts[#parts + 1] = "Vendor data: ForeverDB.net (" .. (ns.VendorMeta.build or "?") .. ")" end
   end
   parts[#parts + 1] = ("AH cut %g%%"):format(ns.Setting("ahCut") * 100)
@@ -434,11 +434,11 @@ local function render()
       raw = "None of the materials in your bags are used by a recipe you know,\nor they have no price yet.",
       mobs = (ns.Engine.mobSearch and ns.Engine.mobSearch ~= "")
         and "No mobs match that search in your level range.\n\nTry fewer words, or tick \"All levels\"."
-        or "No mobs with priced drops in your level range.\n\nDo a full Auctionator scan, or widen the range with /gf rate range 8 2.",
+        or "No mobs with priced drops in your level range.\n\nDo a full Auctionator scan, or widen the range with /goldforge rate range 8 2.",
       fish = "Nothing to show: this character has no Fishing,\nor no zone your skill can fish.",
       herbs = "Nothing to show: this character has no Herbalism or Mining,\nor no zone has nodes at your skill.\n\nSkinning isn't ranked yet: ForeverDB has no leather-per-mob data.",
       best = "Nothing to recommend yet.\n\nDo a full Auctionator scan and open your profession windows once.",
-      flips = "No limited-stock flips right now.\n\nDo a full Auctionator scan, or lower the bar with /gf flips 10 10.",
+      flips = "No limited-stock flips right now.\n\nDo a full Auctionator scan, or lower the bar with /goldforge flips 10 10.",
     }
     emptyText:SetText(msg[state.tab] or "")
     emptyText:Show()
@@ -545,7 +545,7 @@ local function createGuide()
     GameTooltip:AddLine(" ")
     for _, line in ipairs(g[2]) do GameTooltip:AddLine("• " .. fillGuide(line), 0.85, 0.85, 0.85, true) end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Click Guide (right of this line) for the full guide. /gf tips off hides this line.", 0.5, 0.5, 0.5, true)
+    GameTooltip:AddLine("Click Guide (right of this line) for the full guide. /goldforge tips off hides this line.", 0.5, 0.5, 0.5, true)
     GameTooltip:Show()
   end)
   help:SetScript("OnLeave", GameTooltip_Hide)
@@ -618,7 +618,7 @@ end
 
 function UI.Refresh()
   if not (frame and frame:IsShown()) then return end
-  for _, cb in ipairs(UI.checks or {}) do -- settings can change from the options panel or /gf
+  for _, cb in ipairs(UI.checks or {}) do -- settings can change from the options panel or /goldforge
     cb:SetChecked(ns.Setting(cb.settingKey) and true or false)
   end
   if frame.sessionReset then frame.sessionReset:SetEnabled(ns.Setting("sessionShow") and true or false) end
@@ -979,7 +979,7 @@ local function onRowClick(row, button)
   if d and state.tab == "mobs" then
     if button == "RightButton" then
       ns.Farm.Hide(d.npcId)
-      ns.Print(("Hid %s from the Mobs list. /gf unhide brings hidden mobs back."):format(d.name or "?"))
+      ns.Print(("Hid %s from the Mobs list. /goldforge unhide brings hidden mobs back."):format(d.name or "?"))
       GameTooltip:Hide()
       UI.Refresh()
     else
@@ -1092,7 +1092,7 @@ end
 
 -- Native look: Blizzard's ButtonFrameTemplate (portrait, title bar, inset) with
 -- character-sheet style tabs along the bottom. Every piece falls back to the
--- plain look if Forever lacks the template; /gf style plain forces plain.
+-- plain look if Forever lacks the template; /goldforge style plain forces plain.
 local function createWindow()
   local native = ns.Setting("frameStyle") ~= "plain"
   if native then
@@ -1265,7 +1265,7 @@ local function helpText()
   item("Kills per hour is {kph} until you've farmed a mob for 10 minutes; then it's your own pace.")
   item("Coin marked 'est' is your average near that level until you've looted the mob 3 times.")
   item("Type in the search box to find a mob, zone or drop ('elder gray' finds Elder Gray Bear). 'Here' fills in your zone.")
-  item("Click to pin the mob on the map. Right-click to hide one (/gf unhide brings them back).")
+  item("Click to pin the mob on the map. Right-click to hide one (/goldforge unhide brings them back).")
   item("Friendly mobs are removed once you've moused over them in game.")
   item("Mouse over a hostile mob anywhere in the world: its tooltip shows what it's worth per kill and its best drop with vendor and AH prices; hold Shift for every drop. The 'Mob tooltips' button on this tab turns that on or off.")
   item("Target a hostile mob and the target panel shows the same information in a small box that stays up through the fight, and after the kill until you change target. Click it for all drops, drag to move it, right-click to put it back. The 'Target panel' button turns it on or off.")
@@ -1291,11 +1291,11 @@ local function helpText()
   item("The session box (tick 'Show farming session box' on a farming tab) shows what you've really looted per hour.")
 
   head("Settings")
-  para("Esc > Options > AddOns > GoldForge, or /gf options. /gf help lists the slash commands.")
+  para("Esc > Options > AddOns > GoldForge, or /goldforge options. /goldforge help lists the slash commands.")
 
   head("Found a problem?")
   para("Turn on Lua errors with  /console scriptErrors 1. Send a screenshot, your level and professions, "
-    .. "and the output of /gf status.")
+    .. "and the output of /goldforge status.")
 
   head("About")
   para("GoldForge v" .. ns.version .. " by " .. ns.author .. ". Licensed under the GNU GPL v3.0.")
@@ -1538,7 +1538,7 @@ local function create()
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:SetText("Target panel")
     GameTooltip:AddLine("A small box with your target's value per kill and drops. It stays up in combat and after the kill, until you change target.", 1, 1, 1, true)
-    GameTooltip:AddLine("Click to turn on or off. /gf panel reset moves it back under your target frame.", 0.6, 0.6, 0.6, true)
+    GameTooltip:AddLine("Click to turn on or off. /goldforge panel reset moves it back under your target frame.", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
   end)
   panelToggle:SetScript("OnLeave", GameTooltip_Hide)
@@ -1758,7 +1758,7 @@ local function createMinimapButton()
     GameTooltip:SetText("GoldForge")
     GameTooltip:AddLine("Click: open or close", 1, 1, 1)
     GameTooltip:AddLine("Drag: move this button", 1, 1, 1)
-    GameTooltip:AddLine("/gf minimap hides it", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("/goldforge minimap hides it", 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
   mmButton:SetScript("OnLeave", GameTooltip_Hide)

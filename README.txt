@@ -1,10 +1,10 @@
-GoldForge 1.0.0 for WoW: Forever, by Riedling
+GoldForge 1.0.1 for WoW: Forever, by Riedling
 ==========================================================
 
 GoldForge ranks the ways YOUR character can make gold right now: what to craft, which
 recipes are worth learning, what to sell raw, which mobs to farm, where to fish and
 gather, and which vendor items resell for a profit on the auction house.
-Type /gf to open it. The Guide button (or /gf guide) explains every tab.
+Type /goldforge to open it. The Guide button (or /goldforge guide) explains every tab.
 
 
 You need
@@ -27,7 +27,7 @@ First 10 minutes
 ----------------
 1. Go to the auction house and run a full Auctionator scan.
 2. Open each of your profession windows once (that's how GoldForge learns your recipes).
-3. Type /gf and open "Best now". Its checklist tells you anything still missing.
+3. Type /goldforge and open "Best now". Its checklist tells you anything still missing.
 4. Hover any row for the full math; click a row to set a map pin or make a shopping list.
 
 
@@ -62,8 +62,8 @@ drop, with AH and vendor prices. Hold Shift for a table of every drop.
   5 times and GoldForge uses your own loot instead.
 - "no drop data for this mob yet": nothing is known about it.
 - Turn it off with the "Mob tooltips" button on the Mobs tab, the options page, or
-  /gf tooltip off.
-- /gf why (with a mob targeted) explains exactly what GoldForge knows about it.
+  /goldforge tooltip off.
+- /goldforge why (with a mob targeted) explains exactly what GoldForge knows about it.
 
 
 Target panel
@@ -72,10 +72,10 @@ Target a hostile mob and a small box shows the same information: value per kill,
 best drop and prices. It stays up through the fight, and after the kill it says
 "dead, loot it" until you change or clear your target.
 - Click it for the full drop table; click again for the short view.
-- Drag it anywhere. Right-click (or /gf panel reset) puts it back under your target
+- Drag it anywhere. Right-click (or /goldforge panel reset) puts it back under your target
   frame.
 - Turn it off with the "Target panel" button on the Mobs tab, the options page, or
-  /gf panel off.
+  /goldforge panel off.
 
 
 Other things
@@ -89,7 +89,8 @@ Other things
 
 Settings
 --------
-Esc > Options > AddOns > GoldForge, or /gf options. /gf help lists the slash commands.
+Esc > Options > AddOns > GoldForge, or /goldforge options. /goldforge help lists the slash
+commands. /gf works as a short form, unless another addon (such as Gold Forever) also uses /gf.
 
 
 How to read the numbers
@@ -119,7 +120,7 @@ Report it at https://github.com/riedling11/GoldForge/issues
   wrong place, a recipe you can't actually learn.
 - Lua errors. Turn them on with:  /console scriptErrors 1
 - With any report, include: a screenshot, your level and professions, and the output
-  of /gf status. For a mob that looks wrong, also target it and send /gf why.
+  of /goldforge status. For a mob that looks wrong, also target it and send /goldforge why.
 
 
 Credits and license

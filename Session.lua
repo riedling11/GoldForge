@@ -204,7 +204,7 @@ local function showTooltip(self)
   end
   GameTooltip:AddLine(" ")
   GameTooltip:AddLine("Drag to move. Right-click: end this session.", 0.4, 0.8, 1)
-  GameTooltip:AddLine("/gf session off hides this.", 0.6, 0.6, 0.6)
+  GameTooltip:AddLine("/goldforge session off hides this.", 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
 
