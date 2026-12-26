@@ -1,6 +1,10 @@
 GoldForge changelog
 ===================
 
+1.1.1
+-----
+- GoldForge now has its own icon in the in-game AddOns list.
+
 1.1
 ---
 - All help, tooltips, the guide and the readme now use /goldforge. /gf still works
