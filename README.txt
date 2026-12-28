@@ -69,8 +69,8 @@ drop, with AH and vendor prices. Hold Shift for a table of every drop.
 
 Elites, rares and bosses
 ------------------------
-Mobs are labelled after their name in the Mobs list, the tooltip and the target panel:
-Elite (orange), Rare (blue), Rare Elite (purple) and Boss (red).
+Mob names are coloured by rank in the Mobs list and the target panel, with a label after
+the level (also in the tooltip): Elite (orange), Rare (blue), Rare Elite (purple), Boss (red).
 - Rares, rare elites and bosses come from ForeverDB. Elites are learned when you target
   or mouse over one, so an elite you haven't met yet shows as a normal mob.
 - Elites are marked "slow": their gold per hour uses 33% of your kill rate, because

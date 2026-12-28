@@ -156,7 +156,7 @@ end
 
 local function mobName(r)
   local rank = r.rank and ns.Farm.RankText(r.rank)
-  return (r.name or "?") .. " |cff808080" .. (r.levelText or "") .. "|r" .. (rank and (" " .. rank) or "")
+  return ns.Farm.RankName(r.name or "?", r.rank) .. " |cff808080" .. (r.levelText or "") .. "|r" .. (rank and (" " .. rank) or "")
 end
 
 local function coinText(r)
@@ -1282,7 +1282,7 @@ local function helpText()
   item("Type in the search box to find a mob, zone or drop ('elder gray' finds Elder Gray Bear). 'Here' fills in your zone.")
   item("Click to pin the mob on the map. Right-click to hide one (/goldforge unhide brings them back).")
   item("Friendly mobs are removed once you've moused over them in game.")
-  item("Labels after a mob's name: |cffff9933Elite|r, |cffa8c8ffRare|r, |cffc080ffRare Elite|r and |cffff4040Boss|r. Rares, rare elites and bosses come from ForeverDB; elites are learned when you target or mouse over one, so an elite you haven't met yet shows as a normal mob.")
+  item("Mob names are coloured by rank, with a label after the level: |cffff9933Elite|r, |cffa8c8ffRare|r, |cffc080ffRare Elite|r and |cffff4040Boss|r. Rares, rare elites and bosses come from ForeverDB; elites are learned when you target or mouse over one, so an elite you haven't met yet shows as a normal mob.")
   item("Elites are marked 'slow' and their gold per hour uses {elite}% of your kill rate (Elite kill speed in Options, or /goldforge rate elite 50). Rares, rare elites and bosses spawn once with a long respawn, so they show 'one spawn' instead of gold per hour and sort to the bottom.")
   item("Mouse over a hostile mob anywhere in the world: its tooltip shows what it's worth per kill and its best drop with vendor and AH prices; hold Shift for every drop. The 'Mob tooltips' button on this tab turns that on or off.")
   item("Target a hostile mob and the target panel shows the same information in a small box that stays up through the fight, and after the kill until you change target. Click it for all drops, drag to move it, right-click to put it back. The 'Target panel' button turns it on or off.")

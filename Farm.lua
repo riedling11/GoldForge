@@ -261,6 +261,11 @@ function F.RankText(rank)
   local r = rank and F.RANKS[rank]
   return r and ("|cff%s%s|r"):format(r.hex, r.label) or nil
 end
+-- a mob's name in its rank colour (unchanged for normal mobs)
+function F.RankName(name, rank)
+  local r = rank and F.RANKS[rank]
+  return r and ("|cff%s%s|r"):format(r.hex, name) or name
+end
 
 function F.Hide(npc)
   GoldForgeDB.hiddenMobs[npc] = true
@@ -912,7 +917,7 @@ function F.UpdateTargetPanel()
 
   local expanded = ns.Setting("targetPanelExpanded")
   local name = ns.Safe(UnitName, "target") or row.name
-  panel.title:SetText(name .. (dead and "  |cffff5050dead — loot it|r" or ("  |cff9d9d9dlevel " .. row.levelText .. "|r")))
+  panel.title:SetText(F.RankName(name, row.rank) .. (dead and "  |cffff5050dead — loot it|r" or ("  |cff9d9d9dlevel " .. row.levelText .. "|r")))
   local entries = mobLines(row, expanded, expanded and "Click: fewer details" or "Click: all drops")
   if expanded then entries[#entries + 1] = { l = "Click: fewer details", c = { 0.5, 0.5, 0.5 } } end
 
