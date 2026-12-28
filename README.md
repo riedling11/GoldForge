@@ -4,7 +4,7 @@ A World of Warcraft: Forever addon that ranks the ways **your** character can ma
 
 It combines your level, professions, known recipes and bags with auction prices from [Auctionator](https://www.curseforge.com/wow/addons/auctionator) and a game-data set from [ForeverDB.net](https://foreverdb.net).
 
-**Status:** 1.2. [Download the latest release](../../releases). CurseForge listing coming soon. See [CHANGELOG.txt](CHANGELOG.txt) for what's new.
+**Status:** 1.2. Get it on [CurseForge](https://www.curseforge.com/wow/addons/goldforge-forever) or from [Releases](../../releases). See [CHANGELOG.txt](CHANGELOG.txt) for what's new.
 
 ## What it does
 
@@ -20,7 +20,7 @@ It combines your level, professions, known recipes and bags with auction prices 
 
 ## Install
 
-1. Download the latest zip from [Releases](../../releases) (or this repository as a zip).
+1. Install from [CurseForge](https://www.curseforge.com/wow/addons/goldforge-forever) (the CurseForge app or WowUp keeps it updated), or download the latest zip from [Releases](../../releases).
 2. Put the addon so the path is `World of Warcraft\_forever_\Interface\AddOns\GoldForge\GoldForge.toc`.
 3. Install Auctionator and run a full auction house scan.
 4. In game: `/goldforge` (or `/gf` if no other addon uses it). The **Guide** button explains every tab.
