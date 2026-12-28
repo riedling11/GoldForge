@@ -4,7 +4,7 @@ A World of Warcraft: Forever addon that ranks the ways **your** character can ma
 
 It combines your level, professions, known recipes and bags with auction prices from [Auctionator](https://www.curseforge.com/wow/addons/auctionator) and a game-data set from [ForeverDB.net](https://foreverdb.net).
 
-**Status:** 1.1.1. [Download the latest release](../../releases). CurseForge listing coming soon. See [CHANGELOG.txt](CHANGELOG.txt) for what's new.
+**Status:** 1.2. [Download the latest release](../../releases). CurseForge listing coming soon. See [CHANGELOG.txt](CHANGELOG.txt) for what's new.
 
 ## What it does
 
@@ -14,6 +14,7 @@ It combines your level, professions, known recipes and bags with auction prices 
 - **Flips:** limited-stock vendor items worth more on the auction house, with the ones in your current zone highlighted and the distance to each vendor.
 - **Mob tooltips:** value per kill and drops with AH and vendor prices on every hostile mob; hold Shift for the full table. `/goldforge why` explains any mob.
 - **Target panel:** the same information for your target in a small movable box that stays up through the fight and after the kill.
+- **Elites, rares and bosses:** labelled in the list, tooltip and target panel. Elites are learned as you meet them and count at a third of your kill rate (adjustable); rares and bosses show their value per kill as one-spawn mobs.
 - **Honest numbers:** sale prices use the lower of today's AH price and its 14-day average; a warning when you'd farm more than the AH can absorb.
 - Farming session box, your own sell-through from auction mail, map pins, Auctionator shopping lists, an options page and an in-game guide.
 

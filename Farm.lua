@@ -15,6 +15,9 @@
 -- the AH has none. Each drop is assumed to be 1 item.
 -- Market depth: if farming would produce more of an item per hour than are
 -- listed on the AH right now, the row is flagged (the market may not absorb it).
+-- Mob ranks: rare, rare elite and boss come from ForeverDB (field 13); elites
+-- are learned in game (UnitClassification). Elites use eliteSpeed x the theory
+-- kill rate; rares, rare elites and bosses are one-spawn: per kill only, no /hour.
 
 local ADDON, ns = ...
 local F = {}
@@ -199,10 +202,26 @@ ns.On("LOOT_CLOSED", onLootClosed)
 -- source. Stored per faction, account-wide: GoldForgeDB.reaction[faction][npcId].
 ------------------------------------------------------------------------
 
+-- Mob rank as the game reports it, learned the same way (account-wide):
+-- GoldForgeDB.mobClass[npcId] = "elite" | "rare" | "rareelite" | "boss".
+local CLASS_FROM_GAME = { elite = "elite", rare = "rare", rareelite = "rareelite", worldboss = "boss" }
+
+local function learnClass(npc, unit)
+  local c = ns.Safe(UnitClassification, unit) -- nil when the game hides it (dungeons)
+  if not c then return end
+  local rank = CLASS_FROM_GAME[c]                -- "normal", "trivial", "minus": no rank
+  if GoldForgeDB.mobClass[npc] ~= rank then
+    GoldForgeDB.mobClass[npc] = rank
+    ns.Debug(("%s is %s"):format(ns.Safe(UnitName, unit) or npc, rank or "normal"))
+    ns.Debounce("mobclass", 1, function() ns.UI.Refresh() end)
+  end
+end
+
 local function learnReaction(unit)
   if not ns.Safe(UnitExists, unit) or ns.Safe(UnitIsPlayer, unit) ~= false then return end
   local npc = npcFromGUID(ns.Safe(UnitGUID, unit))
   if not (npc and ns.FarmMobs and ns.FarmMobs[npc]) then return end
+  learnClass(npc, unit)
   local attackable = ns.Safe(UnitCanAttack, "player", unit)
   if attackable == nil then return end -- hidden by the game here: learn nothing
   local faction = myFaction()
@@ -221,6 +240,26 @@ end
 function F.Reaction(npc)
   local r = GoldForgeDB.reaction[myFaction()]
   return r and r[npc]
+end
+
+-- Rank for a mob: what you've seen in game wins, except that ForeverDB's boss
+-- flag stands (a dungeon boss can show as a plain elite). nil = normal.
+function F.MobRank(npc)
+  local data = ns.FarmMobs and ns.FarmMobs[npc] and ns.FarmMobs[npc][13]
+  if data == "boss" then return "boss" end
+  return GoldForgeDB.mobClass[npc] or data
+end
+
+-- label and colour for each rank
+F.RANKS = {
+  elite     = { label = "Elite",      hex = "ff9933" },
+  rare      = { label = "Rare",       hex = "a8c8ff" },
+  rareelite = { label = "Rare Elite", hex = "c080ff" },
+  boss      = { label = "Boss",       hex = "ff4040" },
+}
+function F.RankText(rank)
+  local r = rank and F.RANKS[rank]
+  return r and ("|cff%s%s|r"):format(r.hex, r.label) or nil
 end
 
 function F.Hide(npc)
@@ -399,13 +438,23 @@ local function mobRow(id, m, char, unitLevel)
     row.measured = true
   end
 
+  row.rank = F.MobRank(id)
+  row.oneSpawn = row.rank == "rare" or row.rank == "rareelite" or row.rank == "boss"
   row.kph = ns.Setting("killsPerHour")
   if mine and mine.t and mine.t >= OWN_MIN_SECONDS and mine.n > 1 then
     row.kph = (mine.n - 1) / mine.t * 3600
     row.kphMeasured = true
+  elseif row.rank == "elite" then
+    row.kph = row.kph * ns.Setting("eliteSpeed") -- theory only: your measured rate already includes it
+    row.slow = true
   end
-  row.perHour = row.perKill * row.kph
-  row.depth = depthWarning(parts, row.kph)
+  if row.oneSpawn then
+    -- one spawn, long respawn: a value per kill, never a rate per hour
+    row.perHour, row.depth = nil, nil
+  else
+    row.perHour = row.perKill * row.kph
+    row.depth = depthWarning(parts, row.kph)
+  end
   row.levelText = (minL and maxL and minL ~= maxL) and (minL .. "-" .. maxL) or tostring(maxL or "?")
   return row
 end
@@ -633,10 +682,16 @@ local function mobLines(row, full, hint)
   else
     line = "GoldForge: ~" .. tipMoney(row.perKill) .. " per kill"
     if row.measured and row.noRates then line = line .. (" (your %d kills)"):format(row.looted) end
-    if row.kphMeasured then line = line .. ("  ·  ~%s/hr at your pace"):format(tipMoney(row.perHour)) end
+    if row.kphMeasured and row.perHour then line = line .. ("  ·  ~%s/hr at your pace"):format(tipMoney(row.perHour)) end
     if row.coinEst then line = line .. " (coin est)" end
   end
   add(line, GOLD)
+  if row.rank then
+    local what = row.oneSpawn and "one spawn, no gold per hour"
+      or ("slow kills: %d%% of your kill rate"):format(math.floor(ns.Setting("eliteSpeed") * 100 + 0.5))
+    if row.rank == "elite" and row.kphMeasured then what = "kill rate measured from your kills" end
+    add(F.RankText(row.rank) .. "|cff9e9e9e  ·  " .. what .. "|r", WHITE)
+  end
 
   if not full then
     -- the single most useful drop

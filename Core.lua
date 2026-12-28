@@ -2,7 +2,7 @@
 -- Saved data, event dispatch, per-character record, slash commands.
 
 local ADDON, ns = ...
-ns.version = "1.1.1"
+ns.version = "1.2"
 ns.author = "Riedling"
 
 local DEFAULTS = {
@@ -14,6 +14,7 @@ local DEFAULTS = {
   minimapAngle = 200,    -- minimap button position, degrees
   minimapHide = false,
   killsPerHour = 60,     -- theoretical farming rates (your measured rates replace them)
+  eliteSpeed = 0.33,     -- elites: share of the normal kill rate (theory only; a measured rate replaces it)
   castsPerHour = 200,
   nodesPerHour = 40,
   herbsPerNode = 1.5,
@@ -279,6 +280,7 @@ ns.On("ADDON_LOADED", function(name)
   GoldForgeDB.trainerCosts = GoldForgeDB.trainerCosts or {}
   GoldForgeDB.reaction = GoldForgeDB.reaction or {}    -- [faction][npcId] = "h" hostile | "f" friendly
   GoldForgeDB.hiddenMobs = GoldForgeDB.hiddenMobs or {} -- [npcId] = true, hidden by right-click
+  GoldForgeDB.mobClass = GoldForgeDB.mobClass or {}     -- [npcId] = "elite" | "rare" | "rareelite" | "boss", learned in game
 end)
 
 ns.On("PLAYER_LOGIN", function()
@@ -385,16 +387,20 @@ SlashCmdList.GOLDFORGE = function(msg)
       ns.SetSetting(keys[what], n)
       ns.Print(what .. " set to " .. n)
       ns.UI.Refresh()
+    elseif what == "elite" and n and n >= 5 and n <= 100 then
+      ns.SetSetting("eliteSpeed", n / 100)
+      ns.Print(("elites: %g%% of your normal kill rate"):format(n))
+      ns.UI.Refresh()
     elseif what == "range" and tonumber(val) and tonumber(val2) then
       ns.SetSetting("mobLevelBelow", tonumber(val))
       ns.SetSetting("mobLevelAbove", tonumber(val2))
       ns.Print(("Mobs tab: your level -%s to +%s"):format(val, val2))
       ns.UI.Refresh()
     else
-      ns.Print(("Rates: kills %g/hr, casts %g/hr, nodes %g/hr, yield %g herbs/node, mob range -%d/+%d"):format(
-        ns.Setting("killsPerHour"), ns.Setting("castsPerHour"), ns.Setting("nodesPerHour"),
-        ns.Setting("herbsPerNode"), ns.Setting("mobLevelBelow"), ns.Setting("mobLevelAbove")))
-      ns.Print("usage: /goldforge rate kills 80 | casts 200 | nodes 40 | yield 1.5 | range 6 1")
+      ns.Print(("Rates: kills %g/hr (elites %g%%), casts %g/hr, nodes %g/hr, yield %g herbs/node, mob range -%d/+%d"):format(
+        ns.Setting("killsPerHour"), math.floor(ns.Setting("eliteSpeed") * 100 + 0.5), ns.Setting("castsPerHour"),
+        ns.Setting("nodesPerHour"), ns.Setting("herbsPerNode"), ns.Setting("mobLevelBelow"), ns.Setting("mobLevelAbove")))
+      ns.Print("usage: /goldforge rate kills 80 | elite 33 | casts 200 | nodes 40 | yield 1.5 | range 6 1")
     end
   elseif cmd == "tips" then
     if rest == "off" or rest == "on" then
@@ -464,7 +470,7 @@ SlashCmdList.GOLDFORGE = function(msg)
     ns.Print("/goldforge tips  on | off the how-to line at the top of each tab")
     ns.Print("/goldforge style  native | plain window look (then /reload)")
     ns.Print("/goldforge opacity <pct>  window background opacity, plain style (default 92)")
-    ns.Print("/goldforge rate  show or set farming rates (kills, casts, nodes, yield, range)")
+    ns.Print("/goldforge rate  show or set farming rates (kills, elite, casts, nodes, yield, range)")
     ns.Print("/goldforge session  on | off | reset the live farming readout")
     ns.Print("/goldforge flips  Flips tab thresholds: /goldforge flips 15 20 (margin %, min copper)")
     ns.Print("/goldforge unhide  show mobs you hid with right-click")

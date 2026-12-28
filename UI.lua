@@ -149,12 +149,14 @@ local COLUMNS = {
 
 -- farm tabs ----------------------------------------------------------
 local function perHour(r, mx)
+  if r.oneSpawn then return "|cff808080one spawn|r" end
   if not r.perHour then return "|cff808080--|r" end
-  return moneyScaled(r.perHour, mx) .. (r.depth and " |cffff8040!|r" or "")
+  return moneyScaled(r.perHour, mx) .. (r.depth and " |cffff8040!|r" or "") .. (r.slow and " |cffff9933slow|r" or "")
 end
 
 local function mobName(r)
-  return (r.name or "?") .. " |cff808080" .. (r.levelText or "") .. "|r"
+  local rank = r.rank and ns.Farm.RankText(r.rank)
+  return (r.name or "?") .. " |cff808080" .. (r.levelText or "") .. "|r" .. (rank and (" " .. rank) or "")
 end
 
 local function coinText(r)
@@ -178,14 +180,14 @@ end
 local function pct(v) return v and ("%d%%"):format(math.floor(v * 100 + 0.5)) or "--" end
 
 COLUMNS.mobs = {
-  { key = "name",    label = "Mob",          w = 180, fmt = mobName, left = true },
+  { key = "name",    label = "Mob",          w = 200, fmt = mobName, left = true },
   { key = "zone",    label = "Zone",         w = 115, left = true,
     fmt = function(r) return (r.zone and r.zone ~= "") and r.zone or "|cff808080location unknown|r" end },
   { key = "perKill", label = "Per kill",     w = 85,  fmt = function(r) return money(r.perKill) end },
   { key = "coin",    label = "Coin",         w = 65,  fmt = coinText },
   { key = "perHour", label = "Gold / hour",  w = 95,  scale = true, fmt = perHour },
-  { key = "source",  label = "Data",         w = 70,  fmt = dataText },
-  { key = "top",     label = "Best drop",    w = 115, left = true, fmt = function(r)
+  { key = "source",  label = "Data",         w = 60,  fmt = dataText },
+  { key = "top",     label = "Best drop",    w = 105, left = true, fmt = function(r)
       if r.matchedDrop then return "|cff66ccff" .. r.matchedDrop .. "|r" end
       return r.top or "" end },
 }
@@ -289,6 +291,9 @@ local function statusLine()
     local rate = { mobs = ("%g kills/hr"):format(ns.Setting("killsPerHour")),
                    fish = ("%g casts/hr"):format(ns.Setting("castsPerHour")),
                    herbs = ("%g nodes/hr x %g"):format(ns.Setting("nodesPerHour"), ns.Setting("herbsPerNode")) }
+    if state.tab == "mobs" then
+      rate.mobs = rate.mobs .. (", elites %d%%"):format(math.floor(ns.Setting("eliteSpeed") * 100 + 0.5))
+    end
     parts = { "Theory: " .. rate[state.tab] .. " (/goldforge rate)", "rare drops (<2%) left out" }
     if state.tab == "mobs" and ns.Setting("mobAllLevels") then parts[#parts + 1] = "all levels" end
     if state.tab == "mobs" and ns.Farm.searchFellBack then
@@ -454,7 +459,7 @@ end
 ------------------------------------------------------------------------
 
 -- One-line guide per tab (shown under the title) + tooltip bullets.
--- {cut} {kph} {casts} {nodes} {yield} are replaced with the live settings.
+-- {cut} {kph} {elite} {casts} {nodes} {yield} are replaced with the live settings.
 local helpPanel, helpButton -- help page (built on first use, see "Help page" below)
 
 local GUIDE = {
@@ -489,6 +494,7 @@ local GUIDE = {
       "Gold/hour assumes {kph} kills/hr until you've farmed a mob for 10 minutes; then your own rate.",
       "Coin marked 'est' is your average near that level until you've looted the mob 3 times.",
       "An orange ! means you'd farm more of an item per hour than the AH has listed.",
+      "Elites are marked slow and use {elite}% of that kill rate. Rares and bosses spawn once: 'one spawn', no gold/hour.",
       "Click: map pin. Right-click: hide a mob. 'Here' searches your current zone.",
       "Mousing over a mob in game teaches GoldForge whether it's friendly to you.",
       "Mob tooltips: hostile mobs show their value per kill when you mouse over them (Shift for all drops).",
@@ -515,6 +521,7 @@ local function fillGuide(text)
   return (text:gsub("{(%a+)}", function(k)
     if k == "cut" then return ("%g%%"):format(ns.Setting("ahCut") * 100)
     elseif k == "kph" then return ("%g"):format(ns.Setting("killsPerHour"))
+    elseif k == "elite" then return ("%d"):format(math.floor(ns.Setting("eliteSpeed") * 100 + 0.5))
     elseif k == "casts" then return ("%g"):format(ns.Setting("castsPerHour"))
     elseif k == "nodes" then return ("%g"):format(ns.Setting("nodesPerHour"))
     elseif k == "yield" then return ("%g"):format(ns.Setting("herbsPerNode"))
@@ -844,8 +851,16 @@ function UI.FarmTooltip(d)
       GameTooltip:AddLine(("You've looted %d of these."):format(d.looted), 0.4, 1, 0.4)
     end
     GameTooltip:AddDoubleLine("Per kill", money(d.perKill), 1, 0.82, 0)
-    GameTooltip:AddDoubleLine(("x %d kills/hr%s"):format(math.floor(d.kph + 0.5), d.kphMeasured and " (yours)" or " (theory)"),
-      money(d.perHour), 1, 0.82, 0)
+    if d.oneSpawn then
+      GameTooltip:AddLine(ns.Farm.RankText(d.rank) .. ": one spawn with a long respawn, so no gold per hour.", 0.6, 0.6, 0.6, true)
+    else
+      local how = d.kphMeasured and " (yours)" or d.slow
+        and (" (elite: %d%% of theory)"):format(math.floor(ns.Setting("eliteSpeed") * 100 + 0.5)) or " (theory)"
+      GameTooltip:AddDoubleLine(("x %d kills/hr%s"):format(math.floor(d.kph + 0.5), how), money(d.perHour), 1, 0.82, 0)
+      if d.slow then
+        GameTooltip:AddLine("Elites take longer to kill. Change the share with Elite kill speed in Options, or /goldforge rate elite 50.", 0.6, 0.6, 0.6, true)
+      end
+    end
     depthLine(d.depth)
     if d.source and d.source:find("^you") then
       GameTooltip:AddLine("Per kill is from your own " .. d.source:sub(6) .. " looted kills.", 0.4, 1, 0.4)
@@ -1267,6 +1282,8 @@ local function helpText()
   item("Type in the search box to find a mob, zone or drop ('elder gray' finds Elder Gray Bear). 'Here' fills in your zone.")
   item("Click to pin the mob on the map. Right-click to hide one (/goldforge unhide brings them back).")
   item("Friendly mobs are removed once you've moused over them in game.")
+  item("Labels after a mob's name: |cffff9933Elite|r, |cffa8c8ffRare|r, |cffc080ffRare Elite|r and |cffff4040Boss|r. Rares, rare elites and bosses come from ForeverDB; elites are learned when you target or mouse over one, so an elite you haven't met yet shows as a normal mob.")
+  item("Elites are marked 'slow' and their gold per hour uses {elite}% of your kill rate (Elite kill speed in Options, or /goldforge rate elite 50). Rares, rare elites and bosses spawn once with a long respawn, so they show 'one spawn' instead of gold per hour and sort to the bottom.")
   item("Mouse over a hostile mob anywhere in the world: its tooltip shows what it's worth per kill and its best drop with vendor and AH prices; hold Shift for every drop. The 'Mob tooltips' button on this tab turns that on or off.")
   item("Target a hostile mob and the target panel shows the same information in a small box that stays up through the fight, and after the kill until you change target. Click it for all drops, drag to move it, right-click to put it back. The 'Target panel' button turns it on or off.")
   item("Some mobs have drops seen in Forever but no drop rates yet: the tooltip says 'drop rates not known yet' and lists them with a ?. Loot one 5 times and GoldForge uses your own loot instead.")

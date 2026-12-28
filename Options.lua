@@ -155,8 +155,10 @@ local function build()
   number(panel, "Fishing casts per hour", R, y - 46, S("castsPerHour"), W("castsPerHour"), 1, 2000)
   number(panel, "Gathering nodes per hour", R, y - 72, S("nodesPerHour"), W("nodesPerHour"), 1, 500)
   number(panel, "Herbs per node", R, y - 98, S("herbsPerNode"), W("herbsPerNode"), 0.1, 10)
+  number(panel, "Elite kill speed (%)", R, y - 124, pctGet("eliteSpeed"), pctSet("eliteSpeed"), 5, 100,
+    "Elites take longer to kill: their gold per hour uses this share of your kill rate. 33% = a third as many kills.")
 
-  y = -190
+  y = -216
   header(panel, "Mobs tab", R, y)
   number(panel, "Levels below yours", R, y - 20, S("mobLevelBelow"), W("mobLevelBelow"), 0, 60)
   number(panel, "Levels above yours", R, y - 46, S("mobLevelAbove"), W("mobLevelAbove"), 0, 60)
@@ -203,7 +205,7 @@ local function build()
   panelBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
   controls[#controls + 1] = panelBtn
 
-  y = -350
+  y = -376
   header(panel, "Farming session box", R, y)
   check(panel, "Show the session box while looting", R, y - 18, S("sessionShow"), function(v)
     ns.SetSetting("sessionShow", v)

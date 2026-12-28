@@ -1,9 +1,17 @@
 GoldForge changelog
 ===================
 
-1.1.1
------
-- GoldForge now has its own icon in the in-game AddOns list.
+1.2
+---
+- Mobs are labelled Elite, Rare, Rare Elite or Boss in the Mobs list, the tooltip and
+  the target panel. Rares, rare elites and bosses come from ForeverDB; elites are
+  learned when you target or mouse over one.
+- Elites are marked "slow" and their gold per hour uses 33% of your kill rate. Change
+  it with "Elite kill speed" in Options or /goldforge rate elite 50.
+- Rares, rare elites and bosses show "one spawn" instead of gold per hour, sort to the
+  bottom of the Mobs list and stay off Best now.
+- Mob data now includes rares, rare elites and bosses (value per kill and drops).
+- GoldForge has its own icon in the in-game AddOns list.
 
 1.1
 ---

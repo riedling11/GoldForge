@@ -35,9 +35,12 @@ function B.Build()
   local farm = {}
   local ok, mobs = pcall(ns.Farm.Mobs)
   for _, r in ipairs(ok and mobs or {}) do
-    farm[#farm + 1] = { kind = "Mobs", name = r.name .. " (" .. (r.levelText or "?") .. ")", where = r.zone, topID = r.topID,
-      value = r.perHour, unit = "/hr", tab = "mobs", search = r.name,
-      basis = (r.source and r.source:find("^you")) and "your kills" or ("theory, " .. math.floor(r.kph + 0.5) .. " kills/hr") }
+    if not r.oneSpawn then -- rares and bosses spawn once: not a farming option
+      local basis = (r.source and r.source:find("^you")) and "your kills"
+        or ("theory, " .. math.floor(r.kph + 0.5) .. " kills/hr" .. (r.slow and " (elite)" or ""))
+      farm[#farm + 1] = { kind = "Mobs", name = r.name .. " (" .. (r.levelText or "?") .. ")", where = r.zone, topID = r.topID,
+        value = r.perHour, unit = "/hr", tab = "mobs", search = r.name, basis = basis }
+    end
   end
   for _, r in ipairs(ns.Farm.Fishing()) do
     farm[#farm + 1] = { kind = "Fishing", name = "Fish " .. r.zone, where = r.zone, value = r.perHour, unit = "/hr", topID = r.topID,

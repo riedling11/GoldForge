@@ -4,7 +4,7 @@
 
 local ADDON, ns = ...
 
-ns.OverlayMeta = { build = "1.60.1.71619", generated = "2026-12-25 01:35 UTC", source = "ForeverDB.net", professions = { "Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Fishing", "Herbalism", "Leatherworking", "Mining", "Skinning", "Tailoring" } }
+ns.OverlayMeta = { build = "1.60.1.71619", generated = "2026-12-28 13:37 UTC", source = "ForeverDB.net", professions = { "Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Fishing", "Herbalism", "Leatherworking", "Mining", "Skinning", "Tailoring" } }
 
 ns.OverlayGathered = {
   ["fishing"] = {
@@ -3058,7 +3058,7 @@ ns.Overlay = {
   [1249154] = { minSkill = 300, item = 249532, ways = "vendor", vendors = { { 256732, 0, "240 x Merchant's Favor" }, { 248199, 0, "240 x Merchant's Favor" } }, new = true },
   [1249630] = { minSkill = 40, cost = 150, ways = "trainer", trainers = { 4160, 11041, 11042, 5177, 1246, 5499 }, new = true },
   [1249631] = { minSkill = 120, cost = 1500, ways = "trainer", trainers = { 4160, 11042, 5177, 5499, 246795, 275322 }, new = true },
-  [1249632] = { cost = 10000, ways = "trainer", trainers = { 4160, 246795, 275322, 259585, 7948, 4611 }, new = true },
+  [1249632] = { minSkill = 215, cost = 10000, ways = "trainer", trainers = { 4160, 246795, 275322, 259585, 7948, 4611 }, new = true },
   [1249633] = { minSkill = 40, cost = 150, ways = "trainer", trainers = { 4160, 11041, 11042, 5177, 1246, 5499 }, new = true },
   [1249634] = { minSkill = 120, cost = 500, ways = "trainer", trainers = { 5174, 249235, 8736, 11017 }, new = true },
   [1249637] = { minSkill = 275, cost = 50000, ways = "trainer", trainers = { 4254, 5513, 6297, 1701, 5392, 3137 }, new = true },

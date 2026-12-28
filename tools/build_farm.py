@@ -17,7 +17,8 @@ FarmData.lua layout:
                                { {itemId, chance%}, ... },   rare drops (top MAX_RARE)
                                verified,                     true if seen in Forever (spawn or drop)
                                type,                         "Beast", "Humanoid", ... or nil (often unknown)
-                               { itemId, ... } }             drops seen in Forever with no known rate (top MAX_SEEN)
+                               { itemId, ... },              drops seen in Forever with no known rate (top MAX_SEEN)
+                               rank }                        "rare", "rareelite", "boss" or nil (ForeverDB has no plain elite flag)
   ns.FarmFish  = { { mapId, zone, side, skill, noEscapeSkill, { {itemId, %}, ... }, src, catches }, ... }
                  distribution sums to 100%; src "seen" = Forever catches, "classic" = rescaled Classic table
   ns.FarmItemNames = { [itemId] = name }   names of kept mob drops, for search
@@ -93,7 +94,9 @@ def build_mobs():
         except Exception as e:  # a half-written file from an interrupted run
             print("skipping", os.path.basename(path), e)
             continue
-        if d.get("rare") or d.get("rareElite") or d.get("boss") or d.get("instanceMapId"):
+        # rares, rare elites and bosses are kept (shown as one-spawn mobs); other dungeon mobs are not
+        rank = "boss" if d.get("boss") else "rareelite" if d.get("rareElite") else "rare" if d.get("rare") else None
+        if not rank and d.get("instanceMapId"):
             continue
         # no spawn location yet: kept for tooltips and search, not ranked or pinned
         z = main_zone(d.get("locations")) or (None, "", None, None)
@@ -122,7 +125,7 @@ def build_mobs():
         verified = any(l.get("seenInForever") for l in d.get("locations") or []) or any(
             str(dr.get("chanceSource") or "").startswith("seen") for dr in d.get("drops") or [])
         ctype = d.get("type") if d.get("type") not in (None, "", "Not specified") else None
-        mobs[d["id"]] = (d.get("name") or "?", lo, hi, z, common[:MAX_COMMON], rare[:MAX_RARE], verified, ctype, seen)
+        mobs[d["id"]] = (d.get("name") or "?", lo, hi, z, common[:MAX_COMMON], rare[:MAX_RARE], verified, ctype, seen, rank)
     return mobs
 
 
@@ -197,15 +200,16 @@ def main():
         "ns.FarmMobs = {",
     ]
     for nid in sorted(mobs):
-        name, lo, hi, (mapid, zone, x, y), common, rare, verified, ctype, seen = mobs[nid]
-        out.append("  [%d] = { %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, { %s } }," % (
+        name, lo, hi, (mapid, zone, x, y), common, rare, verified, ctype, seen, rank = mobs[nid]
+        out.append("  [%d] = { %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, { %s }%s }," % (
             nid, lua_str(name), num(lo), num(hi), num(mapid), lua_str(zone), num(x), num(y),
             drops_lua(common), drops_lua(rare), "true" if verified else "false",
-            lua_str(ctype) if ctype else "nil", ", ".join(str(i) for i in seen)))
+            lua_str(ctype) if ctype else "nil", ", ".join(str(i) for i in seen),
+            (", " + lua_str(rank)) if rank else ""))
     out.append("}")
     out.append("")
     kept = set()
-    for _, _, _, _, common, rare, _, _, seen in mobs.values():
+    for _, _, _, _, common, rare, _, _, seen, _ in mobs.values():
         kept.update(i for i, _ in common)
         kept.update(i for i, _ in rare)
         kept.update(seen)

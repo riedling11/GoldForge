@@ -1,4 +1,4 @@
-GoldForge 1.1.1 for WoW: Forever, by Riedling
+GoldForge 1.2 for WoW: Forever, by Riedling
 ==========================================================
 
 GoldForge ranks the ways YOUR character can make gold right now: what to craft, which
@@ -45,6 +45,7 @@ Sell raw?   Whether a material in your bags is worth more sold as-is than crafte
 Mobs        Gold per hour from mobs near your level. Search box: type part of a name,
             zone or drop ("elder grey"); "Here" fills in your zone; "All levels" drops
             the level filter. Click to pin a mob; right-click to hide it.
+            Labels after the name: Elite, Rare, Rare Elite, Boss (see below).
 Fishing     Gold per hour by fishing zone at your skill.
 Gathering   Herbalism and mining zones by gold per hour.
 Flips       Limited-stock vendor items that sell for more on the auction house. Click to
@@ -64,6 +65,19 @@ drop, with AH and vendor prices. Hold Shift for a table of every drop.
 - Turn it off with the "Mob tooltips" button on the Mobs tab, the options page, or
   /goldforge tooltip off.
 - /goldforge why (with a mob targeted) explains exactly what GoldForge knows about it.
+
+
+Elites, rares and bosses
+------------------------
+Mobs are labelled after their name in the Mobs list, the tooltip and the target panel:
+Elite (orange), Rare (blue), Rare Elite (purple) and Boss (red).
+- Rares, rare elites and bosses come from ForeverDB. Elites are learned when you target
+  or mouse over one, so an elite you haven't met yet shows as a normal mob.
+- Elites are marked "slow": their gold per hour uses 33% of your kill rate, because
+  they take longer to kill. Change it with "Elite kill speed" on the options page or
+  /goldforge rate elite 50. Once you've farmed one for 10 minutes, your own rate is used.
+- Rares, rare elites and bosses spawn once with a long respawn, so they show
+  "one spawn" instead of gold per hour, sort to the bottom and stay off Best now.
 
 
 Target panel
@@ -96,8 +110,8 @@ commands. /gf works as a short form, unless another addon (such as Gold Forever)
 How to read the numbers
 -----------------------
 - Sale prices are conservative: the lower of today's AH price and its 14-day average.
-- Farming per hour starts from an assumed 60 kills an hour and switches to YOUR measured
-  rate after about 10 minutes of looting a mob.
+- Farming per hour starts from an assumed 60 kills an hour (a third of that for elites)
+  and switches to YOUR measured rate after about 10 minutes of looting a mob.
 - An orange "!" means you'd produce more per hour than the AH usually has listed;
   selling it all would push the price down.
 - Coin per kill shows "est" until you've looted a mob 3 times yourself.

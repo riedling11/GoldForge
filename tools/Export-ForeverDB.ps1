@@ -191,19 +191,23 @@ function Get-Prop($obj, [string[]]$names) {
     return $null
 }
 
+# Rares, rare elites and bosses are kept: GoldForge labels them and shows their
+# value per kill as one-spawn mobs. Other dungeon mobs are skipped.
+function Test-Special($c) {
+    foreach ($flag in 'boss','isBoss','worldBoss','rare','isRare','rareElite') {
+        if ((Get-Prop $c @($flag)) -eq $true) { return $true }
+    }
+    return $false
+}
+
 # Returns $null if farmable, else the reason it's skipped.
 function Get-SkipReason($c) {
-    foreach ($flag in 'boss','isBoss','worldBoss','elite','isElite','rare','isRare','rareElite') {
-        $v = Get-Prop $c @($flag)
-        if ($v -eq $true) { return $flag }
-    }
-    if (Get-Prop $c @('instanceMapId')) { return 'dungeon' }
+    $special = Test-Special $c
+    if (-not $special -and (Get-Prop $c @('instanceMapId'))) { return 'dungeon' }
     $locs = Get-Prop $c @('locations')
     # Mobs with no known spawn location are kept: GoldForge shows them in tooltips and search.
     $drops = Get-Prop $c @('dropCount')
     if ($null -ne $drops -and [int]$drops -lt $MinDrops) { return 'few-drops' }
-    $cls = Get-Prop $c @('classification','rank')
-    if ($cls -is [string] -and $cls -match 'elite|boss|rare') { return "classification:$cls" }
 
     $lo = Get-Prop $c @('minLevel','levelMin')
     $hi = Get-Prop $c @('maxLevel','levelMax','level')
